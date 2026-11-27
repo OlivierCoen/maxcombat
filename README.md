@@ -67,13 +67,7 @@ model = ReComBat(parametric=False, model="linear", n_jobs=8)
 maxcombat \
     --counts counts.parquet \
     --design design.csv \
-    [--gene-id-col gene_id \ ]
-    [--model ridge \ ]
-    --parametric \
-    --config recombat_config.json \
-    --clip-negative-values \
-    --out corrected.parquet \
-    --cpus 8
+    --out <path/to/output.file>
 ```
 
 #### Mandatory arguments:
@@ -86,7 +80,7 @@ maxcombat \
 
 #### Optional arguments:
 
-`--model` (optional): sklearn model to use (default: `elastic_net`)
+`--model` (optional): sklearn model to use. Choose between: `linear`, `ridge`, `lasso`, `elastic_net`. Default: `elastic_net`.
 
 `--no-parametric` (optional): switch to the non-parametric empirical Bayes optimization (default: false, ie. use the parametric mode)
 
@@ -106,7 +100,7 @@ maxcombat \
 
 `--cpus` : parallelism for the numerical backends / joblib.
 
-̀--clip-negative-values` (optional): clip negative values to 0 after correction (useful for specific downstream analyses requiring only positive values)
+`--clip-negative-values` (optional): clip negative values to 0 after correction (useful for specific downstream analyses requiring only positive values)
 
 `--out-f32` (optional): convert corrected data to float32 before export
 
