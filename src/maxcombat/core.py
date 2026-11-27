@@ -141,11 +141,13 @@ class ReComBat:
         C: Array | None = None,
         sample_names: npt.NDArray[Any] | list | None = None,
     ) -> "ReComBat":
-        """Fit reComBat.
-    
-        Samples that are alone in their batch are dropped automatically
-        (with a warning), together with the matching rows of X and C.
-    
+        """Fit maxcombat.
+
+        Samples that are alone in their batch (orphans) are dropped
+        automatically, together with the matching rows of X and C. The
+        boolean mask actually applied is exposed in ``self.keep_mask_`` so
+        callers can realign sample names afterwards.
+
         Parameters
         ----------
         data : (n_genes, n_samples) array
@@ -159,32 +161,36 @@ class ReComBat:
         # PREPROCESSING: drop orphan samples (batches with a single sample)
         # --------------------------------------------------------------
         orphans = find_orphan_samples(batches)
+        keep = np.ones(batches.shape[0], dtype=bool)
+        keep[orphans] = False
+
         if orphans.size:
             for idx in orphans:
                 name = sample_names[idx] if sample_names is not None else f"#{idx}"
-                logger.warning(f"Sample {name} is alone in its batch. Removing this sample.")
-            keep = np.ones(batches.shape[0], dtype=bool)
-            keep[orphans] = False
+                warnings.warn(f"Sample {name} is alone in its batch. Removing this sample.")
             data = data[:, keep]
             batches = batches[keep]
             X = X[keep] if X is not None else None
             C = C[keep] if C is not None else None
             logger.info(f"Removed {orphans.size} orphan samples.")
-    
+
+        # Exposed so callers can realign sample names on the kept samples.
+        self.keep_mask_ = keep
+
         if data.shape[1] == 0:
             raise ValueError("No samples left after removing orphan samples.")
-    
+
         data_sxg = self._validate(data, batches, X, C)
-        logger.info("Fitting reComBat.")
+        logger.info("Fitting maxcombat.")
 
         unique_batches, batches_one_hot = self._one_hot(batches)
 
         if self.reference_batch is not None:
             if self.reference_batch not in unique_batches:
-                logger.warning("Reference batch %r not found; adjusting all batches.", self.reference_batch)
-                self.reference_batch = None
+                warnings.warn("Reference batch %r not found; adjusting all batches.", self.reference_batch)
             else:
                 self._reference_batch_idx = int(np.flatnonzero(unique_batches == self.reference_batch)[0])
+                # True membership mask, independent of the one-hot trick below.
                 self._reference_sample_mask = batches == self.reference_batch
                 batches_one_hot[:, self._reference_batch_idx] = 1
 
@@ -202,12 +208,12 @@ class ReComBat:
             logger.info("Computing parameters without optimization.")
             self.gamma_star_hat_, self.delta_star_squared_hat_ = self._initial_values(Z, batches_one_hot)
 
-        if self.reference_batch is not None:
+        if self.reference_batch is not None and self.reference_batch in unique_batches:
             self.gamma_star_hat_[self._reference_batch_idx] = 1.0
             self.delta_star_squared_hat_[self._reference_batch_idx] = 1.0
 
         self._fitted = True
-        logger.info("reComBat fitted.")
+        logger.info("maxcombat fitted.")
         return self
 
     def transform(
@@ -245,20 +251,23 @@ class ReComBat:
 
 
     def fit_transform(
-        self, 
-        data: Array, 
-        batches: npt.NDArray[Any], 
-        X: Array | None = None, 
+        self,
+        data: Array,
+        batches: npt.NDArray[Any],
+        X: Array | None = None,
         C: Array | None = None,
         sample_names: npt.NDArray[Any] | list | None = None,
     ) -> Array:
-        """Fit, then adjust data in one go."""
-        # fit() may have dropped orphan samples; recompute the same mask here
-        keep = np.isin(np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True)
+        """Fit, then adjust data in one go.
+
+        Orphan samples are dropped inside ``fit``; the returned array has
+        ``keep_mask_.sum()`` columns, in the original column order.
+        """
         return self.fit(data, batches, X=X, C=C, sample_names=sample_names).transform(
-            data[:, keep], batches[keep],
-            X=X[keep] if X is not None else None,
-            C=C[keep] if C is not None else None,
+            data[:, self.keep_mask_],
+            batches[self.keep_mask_],
+            X=X[self.keep_mask_] if X is not None else None,
+            C=C[self.keep_mask_] if C is not None else None,
         )
         
 

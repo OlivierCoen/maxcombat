@@ -103,7 +103,7 @@ def export(df: pl.DataFrame, output_file: Path) -> None:
         df.write_csv(output_file, include_header=True)
     if ext == ".tsv":
         df.write_csv(output_file, separator="\t", include_header=True)
-    elif ext == "parquet":
+    elif ext == ".parquet":
         df.write_parquet(output_file)
     else:
         raise ValueError(f"Unhandled output format: {ext}. Use .csv, .tsv, or .parquet.")

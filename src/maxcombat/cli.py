@@ -140,6 +140,9 @@ def main() -> None:
     gene_ids = counts.select(gene_id_col)
     counts = counts.drop(gene_id_col)
 
+    # taking only the subpart of the design that corresponds to the count data
+    design = design.filter(pl.col('sample').is_in(samples))      
+    
     data = counts.to_numpy()          # (n_genes, n_samples)
     batches = design["batch"].to_numpy()
 
@@ -176,15 +179,18 @@ def main() -> None:
             C=c_covariates,
             sample_names=samples
         )  # (n_genes, n_samples)
+
+        # update new samples, removing orphans that were dropped
+        samples = [s for s, k in zip(samples, model.keep_mask_) if k]
+        assert corrected.shape[1] == len(samples)
         
         # post-processing (clipping negative values if needed)
         corrected = model.post_process(corrected)
-        
 
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     # POSTPROCESSING AND EXPORT
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
+    
     out_df = pl.DataFrame(corrected, schema=samples)
     if args.cast_output_to_float32:
         out_df = out_df.select(pl.all().cast(pl.Float32))

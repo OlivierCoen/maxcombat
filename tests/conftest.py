@@ -23,6 +23,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tempfile import gettempdir
+
 DATA_DIR = Path(os.environ.get("MAXCOMBAT_TEST_DATA_DIR", Path(__file__).parent / "data"))
 
 TUTORIAL_FILES = {
@@ -113,3 +115,10 @@ def tutorial_dataset_small(tutorial_dataset: dict) -> dict:
     small["data"] = tutorial_dataset["data"][:40]
     small["gene_names"] = tutorial_dataset["gene_names"][:40]
     return small
+
+
+@pytest.fixture(scope="session")
+def tmp_path():
+    tmp = Path(gettempdir()) / "maxcombat"
+    tmp.mkdir(exist_ok=True)
+    return tmp
