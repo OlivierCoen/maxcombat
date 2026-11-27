@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "maxcombat"
 version = "0.1.0"
-description = "Parametric reComBat batch correction for the nf-core/maxcombat pipeline"
+description = "Scalable batch-effect correction largely based on [reComBat](https://github.com/BorgwardtLab/reComBat)"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Olivier Coen" }]
