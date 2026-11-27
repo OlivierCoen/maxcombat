@@ -1,0 +1,92 @@
+# maxcombat
+
+[![Version](https://img.shields.io/pypi/v/recombat)](https://pypi.org/project/maxcombat/)
+[![PythonVersion](https://img.shields.io/pypi/pyversions/maxcombat)]()
+
+Scalable batch-effect correction largely based on [reComBat](https://github.com/BorgwardtLab/reComBat) (Michael F. Adamer, BSD-3-Clause).
+
+This package is meant as a drop-in replacement for `reComBat`, whenever users need a high level of scalability.
+
+## Features
+
+- NumPy-only: no pandas dependency, arrays in, arrays out
+- Genes as rows, samples as columns (the usual omics convention, unlike reComBat)
+- All reComBat features: parametric and non-parametric empirical Bayes,
+- linear / ridge / lasso / elastic net (default) standardization, covariates of desired (X) and unwanted (C) variation, reference batch, mean-only adjustment
+- Automatic removal of orphan samples (samples alone in their batch)
+- Optional clipping of negative output values (safety net for count data)
+- Sensible default parallelism: min(8, number of CPUs) jobs
+
+
+## Installation
+
+```bash
+pip install maxcombat
+# or
+conda install -c bioconda maxcombat
+```
+
+## Usage
+
+From Python
+```python
+import numpy as np
+from maxcombat import ReComBat
+
+data = ...      # (n_genes, n_samples) array
+batches = ...   # (n_samples,) array of batch labels
+
+model = ReComBat(model="elastic_net")
+corrected = model.fit_transform(data, batches)
+```
+
+Optional: with covariates and a reference batch:
+```python
+X = ...  # (n_samples, k) covariates of desired variation, already encoded
+C = ...  # (n_samples, k) covariates of unwanted variation, already encoded
+
+model = ReComBat(model="elastic_net", reference_batch="batch_1")
+corrected = model.fit_transform(data, batches, X=X, C=C)
+```
+
+Categorical covariates must be one-hot encoded beforehand
+(e.g. sklearn.preprocessing.OneHotEncoder(drop="first")); numerical
+covariates are passed as is.
+
+Non-parametric empirical Bayes (leave-one-out, more expensive):
+```python
+model = ReComBat(parametric=False, model="linear", n_jobs=8)
+```
+
+From the command line
+```bash
+maxcombat \
+    --counts counts.parquet \
+    --design design.csv \
+    --gene-id-col gene_id \
+    --model elastic_net \
+    --parametric \
+    --config recombat_config.json \
+    --clip-negative-values \
+    --out corrected.parquet \
+    --threads 8
+```
+
+`--counts`: file in `parquet`, or `csv` / `tsv` (possibly gzipped) formats. The format is automatically detected. Genes must be provided as rows, samples as columns.
+`--design`: CSV with sample and batch columns.
+`--gene-id-col` (optional): name of the column containing gene IDs (default: first column)
+`--no-parametric`: switch to the non-parametric empirical Bayes optimization.
+`--x-covariates` / `--c-covariates`: CSVs with a sample column plus covariate columns; categorical columns are one-hot encoded automatically (first level dropped).
+`--reference-batch`: batch label left unadjusted.
+`--no-optimize-params`: skip the empirical Bayes optimization.
+`--cpus` : parallelism for the numerical backends / joblib.
+
+
+## Citation
+
+If you use `maxcombat` for your analysis, please cite [the original reComBat paper](https://academic.oup.com/bioinformaticsadvances/article/2/1/vbac071/6728137?login=false).
+
+## License
+
+MIT. This package incorporates code from reComBat (BSD-3-Clause),
+see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

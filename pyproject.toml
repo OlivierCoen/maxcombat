@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maxcombat"
+version = "0.1.0"
+description = "Parametric reComBat batch correction for the nf-core/maxcombat pipeline"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Olivier Coen" }]
+requires-python = ">=3.10"
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "numpy>=1.23",
+    "scikit-learn>=1.2",
+    "joblib>=1.2",
+    "tqdm>=4.64",
+    "polars>=0.21"
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.4"]
+
+[project.scripts]
+maxcombat = "maxcombat.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/OlivierCoen/maxcombat"
+Repository = "https://github.com/OlivierCoen/maxcombat"
+
+[tool.setuptools.packages.find]
+where = ["src"]
