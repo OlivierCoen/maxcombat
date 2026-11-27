@@ -28,7 +28,9 @@ conda install -c bioconda maxcombat
 
 ## Usage
 
-From Python
+### From Python
+
+
 ```python
 import numpy as np
 from maxcombat import ReComBat
@@ -58,28 +60,55 @@ Non-parametric empirical Bayes (leave-one-out, more expensive):
 model = ReComBat(parametric=False, model="linear", n_jobs=8)
 ```
 
-From the command line
+### From the command line
+
+
 ```bash
 maxcombat \
     --counts counts.parquet \
     --design design.csv \
-    --gene-id-col gene_id \
-    --model elastic_net \
+    [--gene-id-col gene_id \ ]
+    [--model ridge \ ]
     --parametric \
     --config recombat_config.json \
     --clip-negative-values \
     --out corrected.parquet \
-    --threads 8
+    --cpus 8
 ```
 
+#### Mandatory arguments:
+
 `--counts`: file in `parquet`, or `csv` / `tsv` (possibly gzipped) formats. The format is automatically detected. Genes must be provided as rows, samples as columns.
+
 `--design`: CSV with sample and batch columns.
+
+`--out`: path to output file; the format is parsed from the output file extension. Supported extensions: `.parquet`, `.csv`, `.tsv`.
+
+#### Optional arguments:
+
+`--model` (optional): sklearn model to use (default: `elastic_net`)
+
+`--no-parametric` (optional): switch to the non-parametric empirical Bayes optimization (default: false, ie. use the parametric mode)
+
 `--gene-id-col` (optional): name of the column containing gene IDs (default: first column)
-`--no-parametric`: switch to the non-parametric empirical Bayes optimization.
-`--x-covariates` / `--c-covariates`: CSVs with a sample column plus covariate columns; categorical columns are one-hot encoded automatically (first level dropped).
-`--reference-batch`: batch label left unadjusted.
-`--no-optimize-params`: skip the empirical Bayes optimization.
+
+`--conv-criterion` (optional): Relative convergence criterion (default 1e-4)
+
+`--max-iter` (optional): Maximum number of iterations (default 1000)
+
+`--mean-only` (optional): Adjust the mean only, no scaling
+
+`--x-covariates` / `--c-covariates` (optional): CSVs with a sample column plus covariate columns; categorical columns are one-hot encoded automatically (first level dropped).
+
+`--reference-batch` (optional): batch label left unadjusted.
+
+`--no-optimize-params` (optional): skip the empirical Bayes optimization.
+
 `--cpus` : parallelism for the numerical backends / joblib.
+
+̀--clip-negative-values` (optional): clip negative values to 0 after correction (useful for specific downstream analyses requiring only positive values)
+
+`--out-f32` (optional): convert corrected data to float32 before export
 
 
 ## Citation

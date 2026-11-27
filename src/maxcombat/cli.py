@@ -22,7 +22,7 @@ DEFAULT_NJOBS = 8
 # --------------------------------------------------------------
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="maxcombat: scalable batch-effect correction largely based on reComBat")
     parser.add_argument(
         "--counts", type=Path, dest="count_file", required=True,
         help="Parquet gathering all count data (genes as rows, samples as columns)"
