@@ -76,7 +76,7 @@ class SingleBatchException(Exception):
     pass
 
 
-class ReComBat:
+class MaxCombat:
     """Regularised ComBat batch-effect corrector.
 
     Parameters
@@ -144,7 +144,7 @@ class ReComBat:
         X: Array | None = None,
         C: Array | None = None,
         sample_names: npt.NDArray[Any] | list | None = None,
-    ) -> "ReComBat":
+    ) -> "MaxCombat":
         """Fit maxcombat.
 
         Samples that are alone in their batch (orphans) are dropped

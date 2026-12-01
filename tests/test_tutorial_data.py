@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from maxcombat.core import ReComBat, find_orphan_samples
+from maxcombat.core import MaxCombat, find_orphan_samples
 
 BASE_RECOMBAT_KWARGS = {"verbose": False}
 
@@ -33,7 +33,7 @@ def _batch_mean_dispersion(data: np.ndarray, batches: np.ndarray) -> float:
 def test_fit_transform_tutorial_data(tutorial_dataset):
     """maxcombat runs on the full tutorial dataset and returns the same shape."""
     data, batches = tutorial_dataset["data"], tutorial_dataset["batches"]
-    model = ReComBat(**BASE_RECOMBAT_KWARGS)
+    model = MaxCombat(**BASE_RECOMBAT_KWARGS)
     corrected = model.fit_transform(data, batches, sample_names=tutorial_dataset["sample_names"])
     
     # orphan samples are dropped inside fit(); compare against the kept samples
@@ -48,7 +48,7 @@ def test_batch_effect_is_reduced(tutorial_dataset):
     keep = np.isin(np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True)
     data, batches = data[:, keep], batches[keep]
 
-    model = ReComBat(**BASE_RECOMBAT_KWARGS)
+    model = MaxCombat(**BASE_RECOMBAT_KWARGS)
     corrected = model.fit_transform(data, batches)
 
     before = _batch_mean_dispersion(data, batches)
@@ -66,7 +66,7 @@ def test_reference_batch_left_unadjusted(tutorial_dataset):
     values, counts = np.unique(batches, return_counts=True)
     reference_batch = values[np.argmax(counts)]
 
-    model = ReComBat(reference_batch=reference_batch, **BASE_RECOMBAT_KWARGS)
+    model = MaxCombat(reference_batch=reference_batch, **BASE_RECOMBAT_KWARGS)
     corrected = model.fit_transform(data, batches)
 
     reference_samples = batches == reference_batch
@@ -85,7 +85,7 @@ def test_reference_batch_left_unadjusted(tutorial_dataset):
 def test_clip_negative_values_option(tutorial_dataset_small):
     """The clip_negative_values option must return an all-non-negative matrix."""
     data, batches = tutorial_dataset_small["data"], tutorial_dataset_small["batches"]
-    model = ReComBat(clip_negative_values=True, **BASE_RECOMBAT_KWARGS)
+    model = MaxCombat(clip_negative_values=True, **BASE_RECOMBAT_KWARGS)
     corrected = model.fit_transform(data, batches)
     corrected = model.post_process(corrected)
     assert (corrected >= 0).all()
@@ -103,7 +103,7 @@ def test_non_parametric_on_small_subset(tutorial_dataset_small):
     keep = np.isin(np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True)
     data, batches = data[:, keep], batches[keep]
 
-    model = ReComBat(parametric=False, model="ridge", config={"alpha": 1e-10})
+    model = MaxCombat(parametric=False, model="ridge", config={"alpha": 1e-10})
     corrected = model.fit_transform(data, batches)
 
     assert corrected.shape == data.shape

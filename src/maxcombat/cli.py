@@ -23,7 +23,7 @@ DEFAULT_NJOBS = 8
 # --------------------------------------------------------------
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="maxcombat: scalable batch-effect correction largely based on reComBat")
+    parser = argparse.ArgumentParser(description="maxcombat: scalable batch-effect correction based on reComBat")
     parser.add_argument(
         "--counts", type=Path, dest="count_file", required=True,
         help="Parquet gathering all count data (genes as rows, samples as columns)"
@@ -113,7 +113,7 @@ os.environ.update({
 
 import polars as pl  # noqa: E402
 
-from maxcombat.core import ReComBat, SingleBatchException # noqa: E402
+from maxcombat.core import MaxCombat, SingleBatchException # noqa: E402
 from maxcombat.utils import parse_table, build_covariates, parse_config, export
 
 
@@ -158,7 +158,7 @@ def main() -> None:
     # BATCH CORRECTION
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-    model = ReComBat(
+    model = MaxCombat(
         parametric=args.parametric, # False if --no-parametric is provided
         model=args.model,
         config=parse_config(args.config_file),
