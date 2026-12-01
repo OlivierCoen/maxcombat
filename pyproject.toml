@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maxcombat"
-version = "0.1.2"
+version = "0.1.3"
 description = "Scalable batch-effect correction largely based on reComBat"
 readme = "README.md"
 license = { text = "MIT" }
@@ -37,3 +37,13 @@ Repository = "https://github.com/OlivierCoen/maxcombat"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["maxcombat*"]
+
+[tool.pytest.ini_options]
+testpaths = [
+    "tests",
+]
+markers = [
+    "cli: cli tests, used in bioconda CI",
+    "tutorial: tests aiming at reproducing results from the original reComBat, using tutorial data"
+]
