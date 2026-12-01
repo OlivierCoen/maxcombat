@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Testing | [![CI - Test](https://github.com/OlivierCoen/maxcombat/actions/workflows/ci.yml/badge.svg)](https://github.com/OlivierCoen/maxcombat/actions/workflows/ci.yml)
-| Package | [![PyPI Latest Release](https://img.shields.io/pypi/v/maxcombat.svg)](https://pypi.org/project/maxcombat/) [![Bioconda Latest Release](https://anaconda.org/bioconda/maxcombat/badges/version.svg)](https://anaconda.org/bioconda/maxcombat/) [![PythonVersion](https://img.shields.io/pypi/pyversions/maxcombat)](https://img.shields.io/pypi/pyversions/maxcombat)
+| Package | [![PyPI Latest Release](https://img.shields.io/pypi/v/maxcombat.svg)](https://pypi.org/project/maxcombat/) [![Conda Latest Release](https://anaconda.org/bioconda/maxcombat/badges/version.svg)](https://anaconda.org/bioconda/maxcombat/) [![PythonVersion](https://img.shields.io/pypi/pyversions/maxcombat)](https://pypi.org/project/maxcombat/)
 
 
 Scalable batch-effect correction based on [reComBat](https://github.com/BorgwardtLab/reComBat) (Michael F. Adamer, BSD-3-Clause).
