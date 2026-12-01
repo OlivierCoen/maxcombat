@@ -3,9 +3,13 @@
 [![Version](https://img.shields.io/pypi/v/recombat)](https://pypi.org/project/maxcombat/)
 [![PythonVersion](https://img.shields.io/pypi/pyversions/maxcombat)]()
 
-Scalable batch-effect correction largely based on [reComBat](https://github.com/BorgwardtLab/reComBat) (Michael F. Adamer, BSD-3-Clause).
+Scalable batch-effect correction based on [reComBat](https://github.com/BorgwardtLab/reComBat) (Michael F. Adamer, BSD-3-Clause).
 
 This package is meant as a drop-in replacement for `reComBat`, whenever users need a high level of scalability.
+
+## Citation
+
+If you use `maxcombat` for your analysis, please cite [the original reComBat paper](https://academic.oup.com/bioinformaticsadvances/article/2/1/vbac071/6728137?login=false).
 
 ## Features
 
@@ -32,23 +36,22 @@ conda install -c bioconda maxcombat
 
 
 ```python
-import numpy as np
-from maxcombat import ReComBat
+from maxcombat import MaxCombat
 
 data = ...      # (n_genes, n_samples) array
 batches = ...   # (n_samples,) array of batch labels
 
-model = ReComBat(model="elastic_net")
+model = MaxCombat() # default model: elastic_net
 corrected = model.fit_transform(data, batches)
 ```
 
 Optional: with covariates and a reference batch:
 ```python
-X = ...  # (n_samples, k) covariates of desired variation, already encoded
-C = ...  # (n_samples, k) covariates of unwanted variation, already encoded
+x_covariates = ...  # (n_samples, k) covariates of desired variation, already encoded
+c_covariates = ...  # (n_samples, k) covariates of unwanted variation, already encoded
 
-model = ReComBat(model="elastic_net", reference_batch="batch_1")
-corrected = model.fit_transform(data, batches, X=X, C=C)
+model = MaxCombat(model="elastic_net", reference_batch="batch_1")
+corrected = model.fit_transform(data, batches, X=x_covariates, C=c_covariates)
 ```
 
 Categorical covariates must be one-hot encoded beforehand
@@ -57,7 +60,7 @@ covariates are passed as is.
 
 Non-parametric empirical Bayes (leave-one-out, more expensive):
 ```python
-model = ReComBat(parametric=False, model="linear", n_jobs=8)
+model = MaxCombat(parametric=False, model="linear", n_jobs=8)
 ```
 
 ### From the command line
@@ -98,18 +101,12 @@ maxcombat \
 
 `--no-optimize-params` (optional): skip the empirical Bayes optimization.
 
-`--cpus` : parallelism for the numerical backends / joblib.
+`--cpus` : parallelism for the numerical backends / joblib (controls the `n_jobs` argument in `MaxCombat`)
 
 `--clip-negative-values` (optional): clip negative values to 0 after correction (useful for specific downstream analyses requiring only positive values)
 
 `--out-f32` (optional): convert corrected data to float32 before export
 
-
-## Citation
-
-If you use `maxcombat` for your analysis, please cite [the original reComBat paper](https://academic.oup.com/bioinformaticsadvances/article/2/1/vbac071/6728137?login=false).
-
 ## License
 
-MIT. This package incorporates code from reComBat (BSD-3-Clause),
-see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT (see [LICENSE](LICENSE)). This package incorporates code from reComBat (BSD-3-Clause), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "maxcombat"
 version = "0.1.3"
-description = "Scalable batch-effect correction largely based on reComBat"
+description = "Scalable batch-effect correction based on reComBat"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Olivier Coen" }]
