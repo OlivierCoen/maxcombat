@@ -72,6 +72,10 @@ DEFAULT_CONFIG = {
 DEFAULT_NJOBS = 8
 
 
+class SingleBatchException(Exception):
+    pass
+
+
 class ReComBat:
     """Regularised ComBat batch-effect corrector.
 
@@ -163,7 +167,7 @@ class ReComBat:
         orphans = find_orphan_samples(batches)
         keep = np.ones(batches.shape[0], dtype=bool)
         keep[orphans] = False
-
+        
         if orphans.size:
             for idx in orphans:
                 name = sample_names[idx] if sample_names is not None else f"#{idx}"
@@ -313,7 +317,7 @@ class ReComBat:
                 raise ValueError(f"The design matrix {name} contains NaN values.")
         data_sxg = data.T  # (n_samples, n_genes)
         if np.unique(batches).size < 2:
-            raise ValueError("There should be at least two batches in the dataset.")
+            raise SingleBatchException("There should be at least two batches in the dataset.")
         return data_sxg
 
     @staticmethod

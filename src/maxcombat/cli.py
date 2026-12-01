@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import sys
 import os
 from multiprocessing import cpu_count
 from pathlib import Path
@@ -80,7 +81,7 @@ def parse_args() -> argparse.Namespace:
         help="CSV with a 'sample' column plus covariates of unwanted variation (e.g. RIN, sex). Categorical columns are one-hot encoded (first level dropped)",
     )
     parser.add_argument(
-        "--out-f32", dest="cast_output_to_float32",
+        "--out-f32", action="store_true", dest="cast_output_to_float32",
         help="Cast corrected data to float32 before export to save memory",
     )
     parser.add_argument(
@@ -110,10 +111,9 @@ os.environ.update({
     "POLARS_MAX_THREADS": str(n_cpus),
 })
 
-import numpy as np  # noqa: E402
 import polars as pl  # noqa: E402
 
-from maxcombat.core import ReComBat # noqa: E402
+from maxcombat.core import ReComBat, SingleBatchException # noqa: E402
 from maxcombat.utils import parse_table, build_covariates, parse_config, export
 
 
@@ -124,7 +124,11 @@ from maxcombat.utils import parse_table, build_covariates, parse_config, export
 def main() -> None:
     
 
-    logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="[%(levelname)s] %(message)s"
+    )
     logger = logging.getLogger("maxcombat-cli")
 
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -154,24 +158,20 @@ def main() -> None:
     # BATCH CORRECTION
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-    if np.unique(batches).size == 1:
-        logger.info("Only one batch found. Skipping batch correction.")
-        corrected = data
-        
-    else:
-        model = ReComBat(
-            parametric=args.parametric, # False if --no-parametric is provided
-            model=args.model,
-            config=parse_config(args.config_file),
-            conv_criterion=args.conv_criterion,
-            max_iter=args.max_iter,
-            mean_only=args.mean_only,
-            optimize_params=args.optimize_params,
-            reference_batch=args.reference_batch,
-            clip_negative_values=args.clip_negative_values,
-            n_jobs=n_cpus
-        )
-        
+    model = ReComBat(
+        parametric=args.parametric, # False if --no-parametric is provided
+        model=args.model,
+        config=parse_config(args.config_file),
+        conv_criterion=args.conv_criterion,
+        max_iter=args.max_iter,
+        mean_only=args.mean_only,
+        optimize_params=args.optimize_params,
+        reference_batch=args.reference_batch,
+        clip_negative_values=args.clip_negative_values,
+        n_jobs=n_cpus
+    )
+
+    try:
         corrected = model.fit_transform(
             data, 
             batches, 
@@ -179,13 +179,16 @@ def main() -> None:
             C=c_covariates,
             sample_names=samples
         )  # (n_genes, n_samples)
-
         # update new samples, removing orphans that were dropped
         samples = [s for s, k in zip(samples, model.keep_mask_) if k]
-        assert corrected.shape[1] == len(samples)
-        
-        # post-processing (clipping negative values if needed)
-        corrected = model.post_process(corrected)
+    except SingleBatchException:
+        logger.warning("Only one batch was found. No correction will be performed.")
+        corrected = data
+
+    assert corrected.shape[1] == len(samples)
+    
+    # post-processing (clipping negative values if needed)
+    corrected = model.post_process(corrected)
 
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     # POSTPROCESSING AND EXPORT

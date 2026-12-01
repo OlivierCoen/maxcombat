@@ -8,8 +8,8 @@ All input files are synthetic and written to tmp_path.
 from __future__ import annotations
 
 import json
+import pytest
 import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -61,7 +61,7 @@ DEFAULT_BATCHES = {f"S{i:02d}": "batch1" for i in range(5)} | {
 # Nominal case
 # ----------------------------------------------------------------------
 
-
+@pytest.mark.cli
 def test_cli_nominal_run(tmp_path):
     """A normal invocation corrects the data, drops the orphan sample and
     writes both the Parquet output and the sidecar count files."""
@@ -95,11 +95,48 @@ def test_cli_nominal_run(tmp_path):
     assert (values >= 0).all()  # --clip-negative-values
 
 
+@pytest.mark.cli
+def test_cli_custom_config(tmp_path):
+    """A normal invocation corrects the data, drops the orphan sample and
+    writes both the Parquet output and the sidecar count files."""
+    counts, samples = _make_counts(tmp_path)
+    design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
+    out = tmp_path / "test.corrected.parquet"
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"alpha": 1e-10, "l1_ratio": 0.1, "tol": 0.5}))
+    
+    proc, _stdout, stderr = run_cli(
+        "--counts", str(counts),
+        "--design", str(design),
+        "--gene-id-colname", "gene_id",
+        "--config", str(config),
+        "--out", str(out),
+    )
+    
+    assert proc.returncode == 0, f"CLI failed:\n{stderr}"
+    assert out.exists()
+
 # ----------------------------------------------------------------------
-# Error cases
+# Orphan samples + errors
 # ----------------------------------------------------------------------
 
+@pytest.mark.cli
+def test_cli_two_batches_with_one_orphan_sample(tmp_path):
+    """Twot batches, including one with only one sample."""
+    counts, samples = _make_counts(tmp_path, n_samples=4)
+    batches = {"S00": "batch1", "S01": "batch1", "S02": "batch1", "S03": "lonely"}
+    design = _make_design(tmp_path, samples, batches)
+    out = tmp_path / "corrected.parquet"
+    
+    proc, _stdout, stderr = run_cli(
+        "--counts", str(counts),
+        "--design", str(design),
+        "--out", str(out)
+    )
+    assert proc.returncode == 0, f"CLI failed:\n{stderr}"
 
+
+@pytest.mark.cli
 def test_cli_missing_sample_in_design_fails(tmp_path):
     """A sample present in the counts but absent from the design must abort
     with a clear message and a non-zero exit code, without writing output."""
@@ -108,22 +145,29 @@ def test_cli_missing_sample_in_design_fails(tmp_path):
     out = tmp_path / "out.parquet"
 
     proc, _stdout, stderr = run_cli(
-        "--counts", str(counts), "--design", str(design), "--out", str(out),
+        "--counts", str(counts), 
+        "--design", str(design), 
+        "--out", str(out),
+        "--optimize-params",
+        "--mean-only"
     )
     assert proc.returncode != 0
     assert "data has a different number of samples than batches" in stderr
     assert not out.exists()
 
 
+@pytest.mark.cli
 def test_cli_invalid_model_rejected_by_argparse(tmp_path):
     """An unknown --model value is rejected by argparse with exit code 2."""
     counts, samples = _make_counts(tmp_path)
     design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
+    out = tmp_path / "corrected.csv"
 
     proc, _stdout, stderr = run_cli(
-        "--counts", str(counts), "--design", str(design),
+        "--counts", str(counts), 
+        "--design", str(design),
         "--model", "svm",  # not one of ALLOWED_MODELS
-        "--out", str(tmp_path / "out.parquet"),
+        "--out", str(out),
     )
     assert proc.returncode == 1
     assert "Unknown model" in stderr
@@ -134,31 +178,53 @@ def test_cli_invalid_model_rejected_by_argparse(tmp_path):
 # ----------------------------------------------------------------------
 
 
+@pytest.mark.cli
 def test_cli_with_covariates_and_reference_batch(tmp_path):
     """--x-covariates, --c-covariates and --reference-batch run end to end."""
     counts, samples = _make_counts(tmp_path)
     design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
 
     x_cov = tmp_path / "x.csv"
-    pl.DataFrame({"sample": samples,
-                  "condition": ["treated" if i % 2 else "control" for i in range(10)]}
-                 ).write_csv(x_cov)
+    pl.DataFrame(
+        {"sample": samples,
+        "condition": ["treated" if i % 2 else "control" for i in range(10)]}
+    ).write_csv(x_cov)
     c_cov = tmp_path / "c.csv"
     pl.DataFrame({"sample": samples, "rin": np.linspace(6, 9, 10)}).write_csv(c_cov)
-    out = tmp_path / "corrected.parquet"
+    out = tmp_path / "corrected.tsv"
 
     proc, _stdout, stderr = run_cli(
         "--counts", str(counts), "--design", str(design),
         "--x-covariates", str(x_cov), "--c-covariates", str(c_cov),
         "--reference-batch", "batch1",
         "--model", "ridge",
+        "--max-iter", "100",
+        "--conv-criterion", "1e-3",
+        "--no-optimize-params",
+        "--out-f32",
         "--out", str(out),
     )
     assert proc.returncode == 0, f"CLI failed:\n{stderr}"
 
-    result = pl.read_parquet(out)
+    result = pl.read_csv(out, separator="\t")
     values = result.drop("gene_id").to_numpy()
     assert values.shape == (30, 10)
     # reference batch must be returned unchanged
     original = pl.read_parquet(counts).drop("gene_id").to_numpy()
     np.testing.assert_allclose(values[:, :5], original[:, :5], rtol=1e-6, atol=1e-8)
+
+
+@pytest.mark.cli
+def test_cli_no_parametric(tmp_path):
+    """Test CLI with no parametric model."""
+    counts, samples = _make_counts(tmp_path)
+    design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
+    out = tmp_path / "corrected.parquet"
+    
+    proc, _stdout, stderr = run_cli(
+        "--counts", str(counts),
+        "--design", str(design),
+        "--no-parametric",
+        "--out", str(out)
+    )
+    assert proc.returncode == 0, f"CLI failed:\n{stderr}"
