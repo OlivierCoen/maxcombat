@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maxcombat"
-version = "0.2.0"
+version = "0.2.1"
 description = "Scalable batch-effect correction based on reComBat"
 readme = "README.md"
 license = { text = "MIT" }
