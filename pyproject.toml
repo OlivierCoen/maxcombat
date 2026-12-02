@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maxcombat"
-version = "0.2.4"
+version = "0.2.5"
 description = "Scalable batch-effect correction based on reComBat"
 readme = "README.md"
 license = { text = "MIT" }
@@ -27,11 +27,11 @@ dependencies = [
     "scikit-learn>=1.2",
     "joblib>=1.2",
     "tqdm>=4.64",
-    "polars>=0.21"
+    "polars>=0.21",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.4", "build >=1.6", "twine>=7"]
+dev = ["pytest>=7", "ruff>=0.4"]
 
 [project.scripts]
 maxcombat = "maxcombat.cli:main"
