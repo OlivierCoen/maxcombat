@@ -1,19 +1,7 @@
 #!/usr/bin/env python3
-"""reComBat: regularised ComBat batch-effect correction, NumPy-only edition.
+"""MaxCombat: regularised ComBat batch-effect correction, largely based on reComBat (Michael F. Adamer: https://github.com/BorgwardtLab/reComBat).
 
-# Author: Michael F. Adamer (https://github.com/BorgwardtLab/reComBat)
-# Modernized by Olivier Coen & Mistral.
-# Changed:
-# - pandas removed, all replaced by NumPy arrays only
-# - genes as rows, samples as columns
-# - 'ElasticNet' as default model
-# - bug fixes and type hints. 
-# - restrict the number of jobs to min(<all CPUs>, 8) by default 
-# Added:
-# - drop orphan samples (samples that are alone in their batch) before fitting 
-# - optional: clip negative values (safety net for downstream analyses)
-# 
-# Original BSD-3-Clause license applies,see THIRD_PARTY_NOTICES.md.
+# Original BSD-3-Clause license applies, see THIRD_PARTY_NOTICES.md.
 
 Convention
 ----------
@@ -122,9 +110,9 @@ class MaxCombat:
         self.parametric = parametric
         self.model = model or DEFAULT_MODEL
         self.config: dict[str, Any] = build_config(config, self.model)
-        self.conv_criterion = conv_criterion or DEFAULT_CONV_CRITERION
-        self.max_iter = max_iter or DEFAULT_MAX_ITER
-        self.n_jobs = n_jobs or min(DEFAULT_NJOBS, multiprocessing.cpu_count())
+        self.conv_criterion = conv_criterion if conv_criterion is not None else DEFAULT_CONV_CRITERION
+        self.max_iter = max_iter if max_iter is not None else DEFAULT_MAX_ITER
+        self.n_jobs = n_jobs if n_jobs is not None else min(DEFAULT_NJOBS, multiprocessing.cpu_count())
         self.mean_only = mean_only
         self.optimize_params = optimize_params
         self.reference_batch = reference_batch
