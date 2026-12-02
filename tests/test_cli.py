@@ -317,6 +317,45 @@ def test_cli_no_parametric(tmp_path):
 
 
 # ----------------------------------------------------------------------
+# Output file compression
+# ----------------------------------------------------------------------
+
+@pytest.mark.cli
+def test_cli_gzipped_output_file(tmp_path):
+    """Test CLI when asked to write gzipped output file."""
+    counts, samples = _make_counts(tmp_path)
+    design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
+    out = tmp_path / "corrected.csv.gz"
+
+    proc, _stdout, stderr = run_cli(
+        "--counts",
+        str(counts),
+        "--design",
+        str(design),
+        "--out",
+        str(out),
+    )
+    assert proc.returncode == 0, f"CLI failed:\n{stderr}"
+
+
+@pytest.mark.cli
+def test_cli_zstd_compressed_output_file(tmp_path):
+    """Test CLI when asked to write zstd-compressed output file."""
+    counts, samples = _make_counts(tmp_path)
+    design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
+    out = tmp_path / "corrected.tsv.zst"
+
+    proc, _stdout, stderr = run_cli(
+        "--counts",
+        str(counts),
+        "--design",
+        str(design),
+        "--out",
+        str(out),
+    )
+    assert proc.returncode == 0, f"CLI failed:\n{stderr}"
+
+# ----------------------------------------------------------------------
 # Version
 # ----------------------------------------------------------------------
 

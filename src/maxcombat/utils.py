@@ -97,14 +97,30 @@ def parse_config(config_file: Path | None) -> dict | None:
 
 
 def export(df: pl.DataFrame, output_file: Path) -> None:
-    ext = output_file.suffix
-    if ext == ".csv":
-        df.write_csv(output_file, include_header=True)
-    if ext == ".tsv":
-        df.write_csv(output_file, separator="\t", include_header=True)
-    elif ext == ".parquet":
+    """Export a DataFrame to .csv, .tsv, or .parquet.
+
+    CSV/TSV output can be compressed by appending .gz or .zst
+    to the filename, e.g. "data.csv.gz".
+    """
+    compression = "uncompressed"
+    extension = output_file.suffix
+
+    if extension in (".gz", ".zst"):
+        compression = "gzip" if extension == ".gz" else "zstd"
+        extension = output_file.suffixes[-2]  # true extension, e.g. ".csv" in "x.csv.gz"
+
+    if extension == ".parquet":
+        if compression != "uncompressed":
+            raise ValueError("Compression is only supported for .csv and .tsv.")
         df.write_parquet(output_file)
+
+    elif extension in (".csv", ".tsv"):
+        separator = "\t" if extension == ".tsv" else ","
+        kwargs = dict(separator=separator, include_header=True, compression=compression) # noqa C408
+        df.write_csv(output_file, **kwargs)
+        
     else:
         raise ValueError(
-            f"Unhandled output format: {ext}. Use .csv, .tsv, or .parquet."
+            f"Unhandled output format: {extension}. Use .csv, .tsv, or .parquet. "
+            "Compression is supported for .csv and .tsv by appending .gz or .zst."
         )
