@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import argparse
 import logging
-import sys
 import os
+import sys
 from multiprocessing import cpu_count
 from pathlib import Path
 
@@ -115,11 +115,11 @@ os.environ.update({
     "POLARS_MAX_THREADS": str(n_cpus),
 })
 
-import polars as pl  # noqa: E402
+import polars as pl  # noqa: I001
 
-from maxcombat.core import MaxCombat, SingleBatchException # noqa: E402
-from maxcombat.utils import parse_count_table, build_covariates, parse_config, export
 
+from maxcombat.core import MaxCombat, SingleBatchException
+from maxcombat.utils import build_covariates, export, parse_config, parse_count_table
 
 # --------------------------------------------------------------
 # MAIN

@@ -8,13 +8,12 @@ All input files are synthetic and written to tmp_path.
 from __future__ import annotations
 
 import json
-import pytest
 import subprocess
 from pathlib import Path
 
 import numpy as np
 import polars as pl
-
+import pytest
 
 PROJECT_ROOT = Path(__file__).parent.parent
 CLI_PATH = PROJECT_ROOT / "cli.py"

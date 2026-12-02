@@ -1,9 +1,9 @@
 import gzip
-from pathlib import Path
-import polars as pl
-import numpy as np
 import json
+from pathlib import Path
 
+import numpy as np
+import polars as pl
 
 TEXTUAL_ALLOWED_FILE_FORMATS_TO_EXTENSIONS = {
     ".csv": ",",

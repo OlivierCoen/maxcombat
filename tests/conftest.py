@@ -19,11 +19,10 @@ import csv
 import os
 import urllib.request
 from pathlib import Path
+from tempfile import gettempdir
 
 import numpy as np
 import pytest
-
-from tempfile import gettempdir
 
 DATA_DIR = Path(os.environ.get("MAXCOMBAT_TEST_DATA_DIR", Path(__file__).parent / "data"))
 
@@ -45,7 +44,7 @@ def _ensure_downloaded() -> None:
         if target.exists():
             continue
         try:
-            urllib.request.urlretrieve(url, target)  # noqa: S310 (fixed https URL)
+            urllib.request.urlretrieve(url, target)
         except Exception as exc:  # pragma: no cover
             pytest.skip(f"Could not download tutorial file {filename}: {exc}")
 
