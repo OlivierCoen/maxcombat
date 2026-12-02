@@ -314,3 +314,25 @@ def test_cli_no_parametric(tmp_path):
         "1",
     )
     assert proc.returncode == 0, f"CLI failed:\n{stderr}"
+
+
+# ----------------------------------------------------------------------
+# Version
+# ----------------------------------------------------------------------
+
+@pytest.mark.cli
+def test_version(tmp_path):
+    """Test CLI when asked version."""
+    # setting counts and design anyway, and testing whether they are truely ignored
+    counts, samples = _make_counts(tmp_path)
+    design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
+
+    proc, stdout, _stderr = run_cli(
+        "--counts",
+        str(counts),
+        "--design",
+        str(design),
+        "--version",
+    )
+    assert proc.returncode == 0
+    assert "maxcombat" in stdout

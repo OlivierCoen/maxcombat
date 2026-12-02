@@ -11,6 +11,8 @@ import sys
 from multiprocessing import cpu_count
 from pathlib import Path
 
+from . import get_version
+
 # ------------------------------------------------------------
 # CONSTANTS
 # ------------------------------------------------------------
@@ -24,6 +26,7 @@ DEFAULT_NJOBS = 8
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
+        prog="maxcombat",
         description="maxcombat: scalable batch-effect correction based on reComBat"
     )
     parser.add_argument(
@@ -129,6 +132,11 @@ def parse_args() -> argparse.Namespace:
         "--cpus",
         type=int,
         help="Number of threads for numpy/polars. Defaults to min(8, <number of available cores>",
+    )
+    parser.add_argument(
+        "--version", 
+        action="version", 
+        version=f"%(prog)s {get_version()}"
     )
     return parser.parse_args()
 

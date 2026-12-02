@@ -1,3 +1,7 @@
-"""maxcombat: scalable version of reComBat (batch effect correction)."""
+from importlib.metadata import PackageNotFoundError, version
 
-__version__ = "0.2.5"
+def get_version() -> str:
+    try:
+        return version("maxcombat")
+    except PackageNotFoundError:
+        return "unknown"
