@@ -5,9 +5,9 @@
 
 Scalable batch-effect correction based on [reComBat](https://github.com/BorgwardtLab/reComBat) (Michael F. Adamer, BSD-3-Clause).
 
-This package is meant as a drop-in replacement for `reComBat`, whenever users need a high level of scalability.
+This package is intended as a replacement for `reComBat`, whenever users require a high level of scalability.
 
-It was originally developed for [nf-core/stableexpression](https://nf-co.re/stableexpression/).
+It was originally developed for [nf-core/stableexpression](https://nf-co.re/stableexpression/) to correct batch effect among a potentially very large number of expression datasets.
 
 ## Citation
 
@@ -17,53 +17,16 @@ If you use `maxcombat` for your analysis, please cite [the original reComBat pap
 ## Installation
 
 ```bash
-pip install maxcombat
-# or
 conda install -c bioconda maxcombat
+# or
+uv add maxcombat
+# or
+pip install maxcombat
 ```
 
 ## Usage
 
-### From Python
-
-
-```python
-from maxcombat import MaxCombat
-
-data = ...      # (n_genes, n_samples) array
-batches = ...   # (n_samples,) array of batch labels
-
-model = MaxCombat() # default model: elastic_net
-model.fit(data,batches)
-model.transform(data,batches)
-```
-
-or:
-    
-```python
-corrected = model.fit_transform(data, batches)
-```
-
-Optional: with covariates and / or a reference batch:
-```python
-preserved_covariates = ...  # (n_samples, k) covariates to be considered during batch effect correction: the biological signal that must be preserved
-dropped_covariates = ...  # (n_samples, k) covariates to be ignored during batch effect correction (batch-related confounders)
-
-model = MaxCombat(model="elastic_net", reference_batch="batch_1")
-corrected = model.fit_transform(data, batches, preserved_covariates, dropped_covariates)
-```
-
-Categorical covariates must be one-hot encoded beforehand
-(e.g. sklearn.preprocessing.OneHotEncoder(drop="first")); numerical
-covariates are passed as is.
-
-Non-parametric empirical Bayes (leave-one-out, more expensive):
-```python
-model = MaxCombat(parametric=False, model="linear", n_jobs=8)
-```
-
 ### From the command line
-
 
 ```bash
 maxcombat \
@@ -160,15 +123,51 @@ sample_E,6.9
 
 `--out-ndigits`: round corrected data to `n` decimal digits before export (useful for very large datasets)
 
+
+### Import as a Python package
+
+```python
+from maxcombat import MaxCombat
+
+data = ...      # (n_genes, n_samples) array
+batches = ...   # (n_samples,) array of batch labels
+
+model = MaxCombat() # default model: elastic_net
+model.fit(data,batches)
+model.transform(data,batches)
+```
+
+or:
+    
+```python
+corrected = model.fit_transform(data, batches)
+```
+
+Optional: with covariates and / or a reference batch:
+```python
+preserved_covariates = ...  # (n_samples, k) covariates to be considered during batch effect correction: the biological signal that must be preserved
+dropped_covariates = ...  # (n_samples, k) covariates to be ignored during batch effect correction (batch-related confounders)
+
+model = MaxCombat(model="elastic_net", reference_batch="batch_1")
+corrected = model.fit_transform(data, batches, preserved_covariates, dropped_covariates)
+```
+
+> [!NOTE]
+> Categorical covariates must be one-hot encoded beforehand (e.g. sklearn.preprocessing.OneHotEncoder(drop="first")); numerical covariates are passed as is.
+
+Non-parametric empirical Bayes (leave-one-out, more expensive):
+```python
+model = MaxCombat(parametric=False, model="linear", n_jobs=8)
+```
+
 ## Feature improvement over `reComBat`
 
 - NumPy-only: no pandas dependency, arrays in, arrays out in the `MaxCombat` class. Polars is used to parse and export dataframes when using the CLI.
 - Genes as rows, samples as columns (the usual omics convention, unlike reComBat)
 - Automatic removal of orphan samples (samples alone in their batch)
 - Optional clipping of negative output values (safety net for count data)
-- Sensible default parallelism: min(8, number of CPUs) jobs
-- Automatic detection of input and output file extension (`parquet` / `csv` / `tsv`)
-- Possibility to export data in `float32` and / or to reduce the number of decimal digits, to reduce to memory footprint when dealing with a very large dataset
+- [CLI]: Automatic detection of input and output file extension (`parquet` / `csv` / `tsv`)
+- [CLI]: Possibility to export data in `float32` and / or to reduce the number of decimal digits, to reduce to memory footprint when dealing with a very large dataset
 
 ## License
 

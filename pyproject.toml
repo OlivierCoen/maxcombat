@@ -52,3 +52,8 @@ markers = [
     "cli: cli tests, used in bioconda CI",
     "tutorial: tests aiming at reproducing results from the original reComBat, using tutorial data"
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
