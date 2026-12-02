@@ -142,12 +142,12 @@ sample_E,6.9
 ```python
 from maxcombat import MaxCombat
 
-data = ...      # (n_genes, n_samples) array
-batches = ...   # (n_samples,) array of batch labels
+data = ...  # (n_genes, n_samples) array
+batches = ...  # (n_samples,) array of batch labels
 
-model = MaxCombat() # default model: elastic_net
-model.fit(data,batches)
-model.transform(data,batches)
+model = MaxCombat()  # default model: elastic_net
+model.fit(data, batches)
+model.transform(data, batches)
 ```
 
 or:

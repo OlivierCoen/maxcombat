@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """MaxCombat: regularised ComBat batch-effect correction, largely based on reComBat (Michael F. Adamer: https://github.com/BorgwardtLab/reComBat).
 
 # Original BSD-3-Clause license applies, see THIRD_PARTY_NOTICES.md.
@@ -106,13 +105,21 @@ class MaxCombat:
         verbose: bool = True,
     ) -> None:
         if model is not None and model not in _MODELS:
-            raise ValueError(f"Unknown model {model!r}, choose one of {sorted(_MODELS)}.")
+            raise ValueError(
+                f"Unknown model {model!r}, choose one of {sorted(_MODELS)}."
+            )
         self.parametric = parametric
         self.model = model or DEFAULT_MODEL
         self.config: dict[str, Any] = build_config(config, self.model)
-        self.conv_criterion = conv_criterion if conv_criterion is not None else DEFAULT_CONV_CRITERION
+        self.conv_criterion = (
+            conv_criterion if conv_criterion is not None else DEFAULT_CONV_CRITERION
+        )
         self.max_iter = max_iter if max_iter is not None else DEFAULT_MAX_ITER
-        self.n_jobs = n_jobs if n_jobs is not None else min(DEFAULT_NJOBS, multiprocessing.cpu_count())
+        self.n_jobs = (
+            n_jobs
+            if n_jobs is not None
+            else min(DEFAULT_NJOBS, multiprocessing.cpu_count())
+        )
         self.mean_only = mean_only
         self.optimize_params = optimize_params
         self.reference_batch = reference_batch
@@ -132,7 +139,7 @@ class MaxCombat:
         preserved_covariates: Array | None = None,
         dropped_covariates: Array | None = None,
         sample_names: npt.NDArray[Any] | list | None = None,
-    ) -> "MaxCombat":
+    ) -> "MaxCombat":  # noqa UP037
         """Fit maxcombat.
 
         Samples that are alone in their batch (orphans) are dropped
@@ -155,15 +162,21 @@ class MaxCombat:
         orphans = find_orphan_samples(batches)
         keep = np.ones(batches.shape[0], dtype=bool)
         keep[orphans] = False
-        
+
         if orphans.size:
             for idx in orphans:
                 name = sample_names[idx] if sample_names is not None else f"#{idx}"
-                warnings.warn(f"Sample {name} is alone in its batch. Removing this sample.")
+                warnings.warn(
+                    f"Sample {name} is alone in its batch. Removing this sample."
+                )
             data = data[:, keep]
             batches = batches[keep]
-            preserved_covariates = preserved_covariates[keep] if preserved_covariates is not None else None
-            dropped_covariates = dropped_covariates[keep] if dropped_covariates is not None else None
+            preserved_covariates = (
+                preserved_covariates[keep] if preserved_covariates is not None else None
+            )
+            dropped_covariates = (
+                dropped_covariates[keep] if dropped_covariates is not None else None
+            )
             logger.info(f"Removed {orphans.size} orphan samples.")
 
         # Exposed so callers can realign sample names on the kept samples.
@@ -172,22 +185,31 @@ class MaxCombat:
         if data.shape[1] == 0:
             raise ValueError("No samples left after removing orphan samples.")
 
-        data_sxg = self._validate(data, batches, preserved_covariates, dropped_covariates)
+        data_sxg = self._validate(
+            data, batches, preserved_covariates, dropped_covariates
+        )
         logger.info("Fitting maxcombat.")
 
         unique_batches, batches_one_hot = self._one_hot(batches)
 
         if self.reference_batch is not None:
             if self.reference_batch not in unique_batches:
-                warnings.warn("Reference batch %r not found; adjusting all batches.", self.reference_batch)
+                warnings.warn(
+                    "Reference batch %r not found; adjusting all batches.",
+                    self.reference_batch,
+                )
             else:
-                self._reference_batch_idx = int(np.flatnonzero(unique_batches == self.reference_batch)[0])
+                self._reference_batch_idx = int(
+                    np.flatnonzero(unique_batches == self.reference_batch)[0]
+                )
                 # True membership mask, independent of the one-hot trick below.
                 self._reference_sample_mask = batches == self.reference_batch
                 batches_one_hot[:, self._reference_batch_idx] = 1
 
         logger.info("Fitting the linear model.")
-        Z = self._fit_model(data_sxg, batches_one_hot, preserved_covariates, dropped_covariates)
+        Z = self._fit_model(
+            data_sxg, batches_one_hot, preserved_covariates, dropped_covariates
+        )
 
         if self.optimize_params:
             if self.parametric:
@@ -198,7 +220,9 @@ class MaxCombat:
                 self._non_parametric_optimization(Z, batches_one_hot)
         else:
             logger.info("Computing parameters without optimization.")
-            self.gamma_star_hat_, self.delta_star_squared_hat_ = self._initial_values(Z, batches_one_hot)
+            self.gamma_star_hat_, self.delta_star_squared_hat_ = self._initial_values(
+                Z, batches_one_hot
+            )
 
         if self.reference_batch is not None and self.reference_batch in unique_batches:
             self.gamma_star_hat_[self._reference_batch_idx] = 1.0
@@ -209,16 +233,18 @@ class MaxCombat:
         return self
 
     def transform(
-        self, 
-        data: Array, 
-        batches: npt.NDArray[Any], 
-        preserved_covariates: Array | None = None, 
-        dropped_covariates: Array | None = None
+        self,
+        data: Array,
+        batches: npt.NDArray[Any],
+        preserved_covariates: Array | None = None,
+        dropped_covariates: Array | None = None,
     ) -> Array:
         """Adjust data. Batch labels, covariates and gene count must match the fitted model."""
         if not self._fitted:
             raise AttributeError("MaxCombat has not been fitted yet. Call fit() first.")
-        data_sxg = self._validate(data, batches, preserved_covariates, dropped_covariates)
+        data_sxg = self._validate(
+            data, batches, preserved_covariates, dropped_covariates
+        )
         if data_sxg.shape[1] != self.alpha_.shape[1]:
             raise ValueError("Wrong number of genes.")
 
@@ -228,10 +254,18 @@ class MaxCombat:
         if self.reference_batch is not None and self.reference_batch in unique_batches:
             batches_one_hot[:, self._reference_batch_idx] = 1
 
-        preserved_covariates_tmp = preserved_covariates @ self.beta_x_ if preserved_covariates is not None else 0.0
-        dropped_covariates_tmp = dropped_covariates @ self.beta_c_ if dropped_covariates is not None else 0.0  # fixed: original used beta_x_ here
+        preserved_covariates_tmp = (
+            preserved_covariates @ self.beta_x_
+            if preserved_covariates is not None
+            else 0.0
+        )
+        dropped_covariates_tmp = (
+            dropped_covariates @ self.beta_c_ if dropped_covariates is not None else 0.0
+        )  # fixed: original used beta_x_ here
 
-        Z = (data_sxg - self.alpha_ - preserved_covariates_tmp - dropped_covariates_tmp) / np.sqrt(self.sigma_)
+        Z = (
+            data_sxg - self.alpha_ - preserved_covariates_tmp - dropped_covariates_tmp
+        ) / np.sqrt(self.sigma_)
         adjusted_sxg = self._adjust_data(Z, batches_one_hot, preserved_covariates)
 
         if self.reference_batch is not None:
@@ -240,7 +274,6 @@ class MaxCombat:
 
         logger.info("Transform finished.")
         return adjusted_sxg.T  # back to (n_genes, n_samples)
-
 
     def fit_transform(
         self,
@@ -255,13 +288,22 @@ class MaxCombat:
         Orphan samples are dropped inside ``fit``; the returned array has
         ``keep_mask_.sum()`` columns, in the original column order.
         """
-        return self.fit(data, batches, preserved_covariates, dropped_covariates, sample_names=sample_names).transform(
+        return self.fit(
+            data,
+            batches,
+            preserved_covariates,
+            dropped_covariates,
+            sample_names=sample_names,
+        ).transform(
             data[:, self.keep_mask_],
             batches[self.keep_mask_],
-            preserved_covariates=preserved_covariates[self.keep_mask_] if preserved_covariates is not None else None,
-            dropped_covariates=dropped_covariates[self.keep_mask_] if dropped_covariates is not None else None,
+            preserved_covariates=preserved_covariates[self.keep_mask_]
+            if preserved_covariates is not None
+            else None,
+            dropped_covariates=dropped_covariates[self.keep_mask_]
+            if dropped_covariates is not None
+            else None,
         )
-        
 
     def post_process(self, data: Array) -> Array:
         """Post-process data after correction."""
@@ -270,20 +312,21 @@ class MaxCombat:
             logger.info("Clipping negative values to 0")
             total = data.size
             corrected, n_clipped = clip_negative_values(data)
-            logger.info(f"Clipped {n_clipped} ({100 * n_clipped / max(total, 1):.2f}%) negative values to 0")
+            logger.info(
+                f"Clipped {n_clipped} ({100 * n_clipped / max(total, 1):.2f}%) negative values to 0"
+            )
         return corrected
-            
 
     # ------------------------------------------------------------------
     # Validation and encoding
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _validate( 
-        data: Array, 
-        batches: npt.NDArray[Any], 
-        preserved_covariates: Array | None = None, 
-        dropped_covariates: Array | None = None
+    def _validate(
+        data: Array,
+        batches: npt.NDArray[Any],
+        preserved_covariates: Array | None = None,
+        dropped_covariates: Array | None = None,
     ) -> Array:
         data = np.asarray(data, dtype=float)
         batches = np.asarray(batches)
@@ -293,19 +336,31 @@ class MaxCombat:
             raise ValueError("data has a different number of samples than batches.")
         if np.isnan(data).any():
             raise ValueError("The data contains NaN values.")
-        if batches.shape[0] and np.array([b is None or (isinstance(b, float) and np.isnan(b)) for b in batches]).any():
+        if (
+            batches.shape[0]
+            and np.array(
+                [b is None or (isinstance(b, float) and np.isnan(b)) for b in batches]
+            ).any()
+        ):
             raise ValueError("The batches contain NaN values.")
-        for name, M in (("preserved_covariates", preserved_covariates), ("dropped_covariates", dropped_covariates)):
+        for name, M in (
+            ("preserved_covariates", preserved_covariates),
+            ("dropped_covariates", dropped_covariates),
+        ):
             if M is None:
                 continue
             M = np.asarray(M, dtype=float)
             if M.shape[0] != data.shape[1]:
-                raise ValueError(f"Design matrix {name} has a different number of samples than data.")
+                raise ValueError(
+                    f"Design matrix {name} has a different number of samples than data."
+                )
             if np.isnan(M).any():
                 raise ValueError(f"The design matrix {name} contains NaN values.")
         data_sxg = data.T  # (n_samples, n_genes)
         if np.unique(batches).size < 2:
-            raise SingleBatchException("There should be at least two batches in the dataset.")
+            raise SingleBatchException(
+                "There should be at least two batches in the dataset."
+            )
         return data_sxg
 
     @staticmethod
@@ -321,11 +376,11 @@ class MaxCombat:
     # ------------------------------------------------------------------
 
     def _fit_model(
-        self, 
-        data_sxg: Array, 
-        batches_one_hot: Array, 
-        preserved_covariates: Array | None, 
-        dropped_covariates: Array | None
+        self,
+        data_sxg: Array,
+        batches_one_hot: Array,
+        preserved_covariates: Array | None,
+        dropped_covariates: Array | None,
     ) -> Array:
         n_batches = batches_one_hot.shape[1]
         covariates = [batches_one_hot]
@@ -335,15 +390,27 @@ class MaxCombat:
             covariates.append(np.asarray(dropped_covariates, dtype=float))
         design = np.hstack(covariates)
         design = np.atleast_2d(np.asarray(design, dtype=float))
-        x_dim = 0 if preserved_covariates is None else np.asarray(preserved_covariates, dtype=float).shape[1]
-        c_dim = 0 if dropped_covariates is None else np.asarray(dropped_covariates, dtype=float).shape[1]
+        x_dim = (
+            0
+            if preserved_covariates is None
+            else np.asarray(preserved_covariates, dtype=float).shape[1]
+        )
+        c_dim = (
+            0
+            if dropped_covariates is None
+            else np.asarray(dropped_covariates, dtype=float).shape[1]
+        )
 
         regressor = _MODELS[self.model](fit_intercept=False, **self.config)
         regressor.fit(design, data_sxg)
         coef = regressor.coef_.T  # (n_covariates, n_genes)
 
         if self.reference_batch is None:
-            self.alpha_ = batches_one_hot.sum(axis=0, keepdims=True) @ coef[:n_batches] / batches_one_hot.sum()
+            self.alpha_ = (
+                batches_one_hot.sum(axis=0, keepdims=True)
+                @ coef[:n_batches]
+                / batches_one_hot.sum()
+            )
         else:
             self.alpha_ = coef[self._reference_batch_idx][None, :]
         self.beta_x_ = coef[n_batches : n_batches + x_dim]
@@ -354,11 +421,17 @@ class MaxCombat:
             self.sigma_ = np.mean((data_sxg - data_hat) ** 2, axis=0, keepdims=True)
         else:
             mask = self._reference_sample_mask
-            self.sigma_ = np.mean((data_sxg[mask] - data_hat[mask]) ** 2, axis=0, keepdims=True)
+            self.sigma_ = np.mean(
+                (data_sxg[mask] - data_hat[mask]) ** 2, axis=0, keepdims=True
+            )
 
         Z = (
             data_sxg
-            - (design[:, n_batches : n_batches + x_dim] @ self.beta_x_ if x_dim else 0.0)
+            - (
+                design[:, n_batches : n_batches + x_dim] @ self.beta_x_
+                if x_dim
+                else 0.0
+            )
             - (design[:, n_batches + x_dim :] @ self.beta_c_ if c_dim else 0.0)
             - self.alpha_
         ) / np.sqrt(self.sigma_)
@@ -370,8 +443,18 @@ class MaxCombat:
 
     @staticmethod
     def _initial_values(Z: Array, batches_one_hot: Array) -> tuple[Array, Array]:
-        gamma_hat = np.vstack([Z[batches_one_hot[:, i] == 1].mean(axis=0) for i in range(batches_one_hot.shape[1])])
-        delta_hat_squared = np.vstack([Z[batches_one_hot[:, i] == 1].var(axis=0, ddof=1) for i in range(batches_one_hot.shape[1])])
+        gamma_hat = np.vstack(
+            [
+                Z[batches_one_hot[:, i] == 1].mean(axis=0)
+                for i in range(batches_one_hot.shape[1])
+            ]
+        )
+        delta_hat_squared = np.vstack(
+            [
+                Z[batches_one_hot[:, i] == 1].var(axis=0, ddof=1)
+                for i in range(batches_one_hot.shape[1])
+            ]
+        )
         return gamma_hat, delta_hat_squared
 
     def _parametric_initial_values(self, Z: Array, batches_one_hot: Array):
@@ -382,72 +465,108 @@ class MaxCombat:
         s_bar_squared = delta_hat_squared.var(axis=1, ddof=1)
         lambda_bar = (v_bar**2 + 2 * s_bar_squared) / s_bar_squared
         theta_bar = (v_bar**3 + v_bar * s_bar_squared) / s_bar_squared
-        return gamma_hat, gamma_bar, delta_hat_squared, tau_bar_squared, lambda_bar, theta_bar
+        return (
+            gamma_hat,
+            gamma_bar,
+            delta_hat_squared,
+            tau_bar_squared,
+            lambda_bar,
+            theta_bar,
+        )
 
     @staticmethod
     def _new_gamma(
-        n_i: float,                 # scalar
-        tau_bar_squared_i: float,   # scalar
-        gamma_hat_i: Array,         # (n_genes,)
-        delta_star_squared_i: Array, # (n_genes,)
-        gamma_bar_i: float,         # scalar
-    ) -> Array:                     # (n_genes,)
+        n_i: float,  # scalar
+        tau_bar_squared_i: float,  # scalar
+        gamma_hat_i: Array,  # (n_genes,)
+        delta_star_squared_i: Array,  # (n_genes,)
+        gamma_bar_i: float,  # scalar
+    ) -> Array:  # (n_genes,)
         num = n_i * tau_bar_squared_i * gamma_hat_i + delta_star_squared_i * gamma_bar_i
         den = n_i * tau_bar_squared_i + delta_star_squared_i
         return num / den
 
     @staticmethod
     def _new_delta_star_squared(
-        theta_bar_i: float,          # scalar
-        Z_i: Array,                  # (n_i, n_genes)
-        gamma_star_new_i: Array,     # (n_genes,)
-        n_i: float,                  # scalar
-        lambda_bar_i: float,         # scalar
-    ) -> Array:                       # (n_genes,)
+        theta_bar_i: float,  # scalar
+        Z_i: Array,  # (n_i, n_genes)
+        gamma_star_new_i: Array,  # (n_genes,)
+        n_i: float,  # scalar
+        lambda_bar_i: float,  # scalar
+    ) -> Array:  # (n_genes,)
         num = theta_bar_i + 0.5 * np.sum((Z_i - gamma_star_new_i) ** 2, axis=0)
         den = 0.5 * n_i + lambda_bar_i - 1
         return num / den
 
     def _parametric_update(
         self,
-        gamma_star_i: Array,          # (n_genes,)
-        delta_star_squared_i: Array,   # (n_genes,)
-        n_i: float,                   # scalar
-        tau_bar_squared_i: float,     # scalar
-        gamma_hat_i: Array,           # (n_genes,)
-        gamma_bar_i: float,           # scalar
-        theta_bar_i: float,           # scalar
-        lambda_bar_i: float,          # scalar
-        Z_i: Array,                   # (n_i, n_genes)
-    ) -> tuple[Array, Array]:         # ((n_genes,), (n_genes,))
+        gamma_star_i: Array,  # (n_genes,)
+        delta_star_squared_i: Array,  # (n_genes,)
+        n_i: float,  # scalar
+        tau_bar_squared_i: float,  # scalar
+        gamma_hat_i: Array,  # (n_genes,)
+        gamma_bar_i: float,  # scalar
+        theta_bar_i: float,  # scalar
+        lambda_bar_i: float,  # scalar
+        Z_i: Array,  # (n_i, n_genes)
+    ) -> tuple[Array, Array]:  # ((n_genes,), (n_genes,))
         iterations = 0
         convergence = self.conv_criterion + 1
         while convergence > self.conv_criterion and iterations < self.max_iter:
-            gamma_star_new_i = self._new_gamma(n_i, tau_bar_squared_i, gamma_hat_i, delta_star_squared_i, gamma_bar_i)
-            delta_star_squared_new_i = self._new_delta_star_squared(theta_bar_i, Z_i, gamma_star_new_i, n_i, lambda_bar_i)
+            gamma_star_new_i = self._new_gamma(
+                n_i, tau_bar_squared_i, gamma_hat_i, delta_star_squared_i, gamma_bar_i
+            )
+            delta_star_squared_new_i = self._new_delta_star_squared(
+                theta_bar_i, Z_i, gamma_star_new_i, n_i, lambda_bar_i
+            )
             convergence = max(
                 np.max(np.abs(gamma_star_new_i - gamma_star_i) / gamma_star_i),
-                np.max(np.abs(delta_star_squared_new_i - delta_star_squared_i) / delta_star_squared_i),
+                np.max(
+                    np.abs(delta_star_squared_new_i - delta_star_squared_i)
+                    / delta_star_squared_i
+                ),
             )
-            gamma_star_i, delta_star_squared_i = gamma_star_new_i, delta_star_squared_new_i
+            gamma_star_i, delta_star_squared_i = (
+                gamma_star_new_i,
+                delta_star_squared_new_i,
+            )
             iterations += 1
         if iterations >= self.max_iter:
-            warnings.warn("Maximum number of iterations reached in the parametric optimization.", RuntimeWarning, stacklevel=2)
+            warnings.warn(
+                "Maximum number of iterations reached in the parametric optimization.",
+                RuntimeWarning,
+                stacklevel=2,
+            )
         return gamma_star_i, delta_star_squared_i
 
     def _parametric_optimization(self, Z: Array, batches_one_hot: Array) -> None:
-        gamma_hat, gamma_bar, delta_hat_squared, tau_bar_squared, lambda_bar, theta_bar = self._parametric_initial_values(Z, batches_one_hot)
+        (
+            gamma_hat,
+            gamma_bar,
+            delta_hat_squared,
+            tau_bar_squared,
+            lambda_bar,
+            theta_bar,
+        ) = self._parametric_initial_values(Z, batches_one_hot)
         n = batches_one_hot.sum(axis=0)
         gamma_star = gamma_hat.copy()
         delta_star_squared = delta_hat_squared.copy()
         for i in range(batches_one_hot.shape[1]):
             if self.mean_only:
-                gamma_star[i] = self._new_gamma(1, tau_bar_squared[i], gamma_hat[i], 1.0, gamma_bar[i])
+                gamma_star[i] = self._new_gamma(
+                    1, tau_bar_squared[i], gamma_hat[i], 1.0, gamma_bar[i]
+                )
                 delta_star_squared[i] = np.ones_like(delta_hat_squared[i])
             else:
                 gamma_star[i], delta_star_squared[i] = self._parametric_update(
-                    gamma_star[i], delta_star_squared[i], n[i], tau_bar_squared[i],
-                    gamma_hat[i], gamma_bar[i], theta_bar[i], lambda_bar[i],
+                    gamma_star[i],
+                    delta_star_squared[i],
+                    n[i],
+                    tau_bar_squared[i],
+                    gamma_hat[i],
+                    gamma_bar[i],
+                    theta_bar[i],
+                    lambda_bar[i],
                     Z[batches_one_hot[:, i] == 1],
                 )
         self.gamma_star_hat_ = gamma_star
@@ -461,22 +580,30 @@ class MaxCombat:
     @staticmethod
     def _weights_for_gene(
         g: int,
-        Z_ig: Array,                  # (n_i,)
-        gamma_hat_i: Array,           # (n_genes,)
-        delta_hat_squared_i: Array,    # (n_genes,)
-    ) -> Array:                        # (n_genes - 1,)
-        tmp = (Z_ig.reshape(-1, 1) - np.delete(gamma_hat_i, g)) ** 2 / np.delete(delta_hat_squared_i, g)
-        return np.prod((1 / np.sqrt(2 * np.pi * np.delete(delta_hat_squared_i, g))) * np.exp(-0.5 * tmp), axis=0)
+        Z_ig: Array,  # (n_i,)
+        gamma_hat_i: Array,  # (n_genes,)
+        delta_hat_squared_i: Array,  # (n_genes,)
+    ) -> Array:  # (n_genes - 1,)
+        tmp = (Z_ig.reshape(-1, 1) - np.delete(gamma_hat_i, g)) ** 2 / np.delete(
+            delta_hat_squared_i, g
+        )
+        return np.prod(
+            (1 / np.sqrt(2 * np.pi * np.delete(delta_hat_squared_i, g)))
+            * np.exp(-0.5 * tmp),
+            axis=0,
+        )
 
     def _compute_weights(
         self,
-        Z_i: Array,                    # (n_i, n_genes)
-        gamma_hat_i: Array,            # (n_genes,)
-        delta_hat_squared_i: Array,     # (n_genes,)
-    ) -> Array:                         # (n_genes, n_genes - 1)
+        Z_i: Array,  # (n_i, n_genes)
+        gamma_hat_i: Array,  # (n_genes,)
+        delta_hat_squared_i: Array,  # (n_genes,)
+    ) -> Array:  # (n_genes, n_genes - 1)
         return np.vstack(
             Parallel(n_jobs=self.n_jobs)(
-                delayed(self._weights_for_gene)(g, Z_i[:, g], gamma_hat_i, delta_hat_squared_i)
+                delayed(self._weights_for_gene)(
+                    g, Z_i[:, g], gamma_hat_i, delta_hat_squared_i
+                )
                 for g in range(Z_i.shape[1])
             )
         )
@@ -485,19 +612,24 @@ class MaxCombat:
         gamma_hat, delta_hat_squared = self._initial_values(Z, batches_one_hot)
         gamma_star = np.zeros_like(gamma_hat)
         delta_star_squared = np.zeros_like(delta_hat_squared)
-        for i in tqdm(range(batches_one_hot.shape[1]), desc="Non-parametric optimization", disable=not logger.isEnabledFor(logging.INFO)):
+        for i in tqdm(
+            range(batches_one_hot.shape[1]),
+            desc="Non-parametric optimization",
+            disable=not logger.isEnabledFor(logging.INFO),
+        ):
             if self.mean_only:
                 delta_hat_squared[i] = np.ones_like(delta_hat_squared[i])
             Z_i = Z[batches_one_hot[:, i] == 1]
             weights = self._compute_weights(Z_i, gamma_hat[i], delta_hat_squared[i])
-            gamma_star[i] = (
-                np.vstack([weights[j] * np.delete(gamma_hat[i], j) for j in range(Z.shape[1])]).sum(axis=1)
-                / weights.sum(axis=1)
-            )
-            delta_star_squared[i] = (
-                np.vstack([weights[j] * np.delete(delta_hat_squared[i], j) for j in range(Z.shape[1])]).sum(axis=1)
-                / weights.sum(axis=1)
-            )
+            gamma_star[i] = np.vstack(
+                [weights[j] * np.delete(gamma_hat[i], j) for j in range(Z.shape[1])]
+            ).sum(axis=1) / weights.sum(axis=1)
+            delta_star_squared[i] = np.vstack(
+                [
+                    weights[j] * np.delete(delta_hat_squared[i], j)
+                    for j in range(Z.shape[1])
+                ]
+            ).sum(axis=1) / weights.sum(axis=1)
         self.gamma_star_hat_ = gamma_star
         self.delta_star_squared_hat_ = delta_star_squared
         logger.info("Optimization finished.")
@@ -506,11 +638,15 @@ class MaxCombat:
     # Adjustment
     # ------------------------------------------------------------------
 
-    def _adjust_data(self, Z: Array, batches_one_hot: Array, preserved_covariates: Array | None) -> Array:
+    def _adjust_data(
+        self, Z: Array, batches_one_hot: Array, preserved_covariates: Array | None
+    ) -> Array:
         adjusted = np.zeros_like(Z)
         for i in range(batches_one_hot.shape[1]):
             mask = batches_one_hot[:, i] == 1
-            adjusted[mask] = (Z[mask] - self.gamma_star_hat_[i]) / np.sqrt(self.delta_star_squared_hat_[i])
+            adjusted[mask] = (Z[mask] - self.gamma_star_hat_[i]) / np.sqrt(
+                self.delta_star_squared_hat_[i]
+            )
         adjusted = np.sqrt(self.sigma_) * adjusted + self.alpha_
         if preserved_covariates is not None:  # desired variation is added back
             adjusted += np.asarray(preserved_covariates, dtype=float) @ self.beta_x_
@@ -520,6 +656,7 @@ class MaxCombat:
 # ----------------------------------------------------------------------
 # Preprocessing helpers
 # ----------------------------------------------------------------------
+
 
 def build_config(config: dict | None, model: str) -> dict:
     recombat_config = dict(DEFAULT_CONFIG)
@@ -533,6 +670,7 @@ def build_config(config: dict | None, model: str) -> dict:
         for key, value in recombat_config.items()
         if key in sig.parameters
     }
+
 
 def find_orphan_samples(batches: npt.NDArray[Any]) -> npt.NDArray[np.int64]:
     """Return indices of samples belonging to a batch containing a single sample."""
@@ -557,6 +695,7 @@ def drop_orphan_samples(
 # ------------------------------------------------------------------
 # Post-processing helpers
 # ------------------------------------------------------------------
+
 
 def clip_negative_values(data: Array) -> tuple[Array, int]:
     """Clip negative values to 0. Returns (clipped_data, n_clipped_values)."""

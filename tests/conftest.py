@@ -24,7 +24,9 @@ from tempfile import gettempdir
 import numpy as np
 import pytest
 
-DATA_DIR = Path(os.environ.get("MAXCOMBAT_TEST_DATA_DIR", Path(__file__).parent / "data"))
+DATA_DIR = Path(
+    os.environ.get("MAXCOMBAT_TEST_DATA_DIR", Path(__file__).parent / "data")
+)
 
 TUTORIAL_FILES = {
     "data_standardized_20211027.csv": (
@@ -45,7 +47,7 @@ def _ensure_downloaded() -> None:
             continue
         try:
             urllib.request.urlretrieve(url, target)
-        except Exception as exc:  # pragma: no cover
+        except Exception as exc:  # noqa BLE001
             pytest.skip(f"Could not download tutorial file {filename}: {exc}")
 
 
@@ -87,7 +89,9 @@ def _load_tutorial_dataset(n_genes: int | None = None) -> dict:
             gsm_to_gse[record["gsm"]] = record["gse"]
     missing = [s for s in sample_names if s not in gsm_to_gse]
     if missing:
-        pytest.fail(f"{len(missing)} samples of the counts file have no gse in the metadata, e.g. {missing[:3]}.")
+        pytest.fail(
+            f"{len(missing)} samples of the counts file have no gse in the metadata, e.g. {missing[:3]}."
+        )
     batches = np.asarray([gsm_to_gse[s] for s in sample_names])
 
     # transpose: maxcombat wants genes as rows, samples as columns

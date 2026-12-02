@@ -21,7 +21,9 @@ def _batch_mean_dispersion(data: np.ndarray, batches: np.ndarray) -> float:
 
     A batch-effect proxy: it should decrease after correction."""
     unique = np.unique(batches)
-    batch_means = np.vstack([data[:, batches == b].mean(axis=1) for b in unique])  # (n_batches, n_genes)
+    batch_means = np.vstack(
+        [data[:, batches == b].mean(axis=1) for b in unique]
+    )  # (n_batches, n_genes)
     return float(np.mean(batch_means.std(axis=0)))
 
 
@@ -34,10 +36,14 @@ def test_fit_transform_tutorial_data(tutorial_dataset):
     """maxcombat runs on the full tutorial dataset and returns the same shape."""
     data, batches = tutorial_dataset["data"], tutorial_dataset["batches"]
     model = MaxCombat(**BASE_RECOMBAT_KWARGS)
-    corrected = model.fit_transform(data, batches, sample_names=tutorial_dataset["sample_names"])
-    
+    corrected = model.fit_transform(
+        data, batches, sample_names=tutorial_dataset["sample_names"]
+    )
+
     # orphan samples are dropped inside fit(); compare against the kept samples
-    keep = np.isin(np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True)
+    keep = np.isin(
+        np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True
+    )
     assert corrected.shape == (data.shape[0], int(keep.sum()))
     assert np.isfinite(corrected).all()
 
@@ -45,7 +51,9 @@ def test_fit_transform_tutorial_data(tutorial_dataset):
 def test_batch_effect_is_reduced(tutorial_dataset):
     """The dispersion of per-batch means must decrease after correction."""
     data, batches = tutorial_dataset["data"], tutorial_dataset["batches"]
-    keep = np.isin(np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True)
+    keep = np.isin(
+        np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True
+    )
     data, batches = data[:, keep], batches[keep]
 
     model = MaxCombat(**BASE_RECOMBAT_KWARGS)
@@ -59,7 +67,9 @@ def test_batch_effect_is_reduced(tutorial_dataset):
 def test_reference_batch_left_unadjusted(tutorial_dataset):
     """With a reference batch, its samples must be returned unchanged."""
     data, batches = tutorial_dataset["data"], tutorial_dataset["batches"]
-    keep = np.isin(np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True)
+    keep = np.isin(
+        np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True
+    )
     data, batches = data[:, keep], batches[keep]
 
     # pick a reference batch large enough to be robust
@@ -96,11 +106,13 @@ def test_clip_negative_values_option(tutorial_dataset_small):
 # ----------------------------------------------------------------------
 
 
-#@pytest.mark.slow
+# @pytest.mark.slow
 def test_non_parametric_on_small_subset(tutorial_dataset_small):
     """The non-parametric optimization runs and corrects on a gene subset."""
     data, batches = tutorial_dataset_small["data"], tutorial_dataset_small["batches"]
-    keep = np.isin(np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True)
+    keep = np.isin(
+        np.arange(batches.shape[0]), find_orphan_samples(batches), invert=True
+    )
     data, batches = data[:, keep], batches[keep]
 
     model = MaxCombat(parametric=False, model="ridge", config={"alpha": 1e-10})
@@ -108,4 +120,6 @@ def test_non_parametric_on_small_subset(tutorial_dataset_small):
 
     assert corrected.shape == data.shape
     assert np.isfinite(corrected).all()
-    assert _batch_mean_dispersion(corrected, batches) < _batch_mean_dispersion(data, batches)
+    assert _batch_mean_dispersion(corrected, batches) < _batch_mean_dispersion(
+        data, batches
+    )

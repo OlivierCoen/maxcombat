@@ -5,18 +5,15 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-TEXTUAL_ALLOWED_FILE_FORMATS_TO_EXTENSIONS = {
-    ".csv": ",",
-    ".tsv": "\t"
-}
+TEXTUAL_ALLOWED_FILE_FORMATS_TO_EXTENSIONS = {".csv": ",", ".tsv": "\t"}
 
 
 def parse_header(file: Path, sep: str) -> list[str]:
     """Parse the header of a file, and return it as a list of strings."""
     if file.suffix == ".gz":
-        fin = gzip.open(file, "rt")
+        fin = gzip.open(file, "rt")  # noqa SIM115
     else:
-        fin = open(file)
+        fin = open(file)  # noqa SIM115
     header = fin.readline().strip().split(sep)
     first_row = fin.readline().strip().split(sep)
 
@@ -27,19 +24,18 @@ def parse_header(file: Path, sep: str) -> list[str]:
             f"Header has length: {len(header)} while first row has length: {len(first_row)}. Header: {header} / first row: {first_row}",
         )
     return header
-    
 
 
 def parse_count_table(file: Path, gene_id_col: str | None) -> tuple[pl.DataFrame, str]:
     """Parse a table file into a Polars DataFrame."""
     # parsing header first
     ext = file.suffixes[-2] if file.suffix == ".gz" else file.suffix
-    
+
     if ext == ".parquet":
         df = pl.read_parquet(file)
         if gene_id_col is None:
             gene_id_col = df.columns[0]
-    
+
     elif ext in TEXTUAL_ALLOWED_FILE_FORMATS_TO_EXTENSIONS:
         # parsing header manually
         sep = TEXTUAL_ALLOWED_FILE_FORMATS_TO_EXTENSIONS[ext]
@@ -55,11 +51,10 @@ def parse_count_table(file: Path, gene_id_col: str | None) -> tuple[pl.DataFrame
             new_columns=header,
             null_values=["NA", "N/A", "na", "n/a"],
         )
-    else:   
+    else:
         raise ValueError(f"Unsupported file format: {ext}")
 
     return df, gene_id_col
-
 
 
 def build_covariates(covariates_file: Path, samples: list[str]) -> np.ndarray:
@@ -73,7 +68,9 @@ def build_covariates(covariates_file: Path, samples: list[str]) -> np.ndarray:
 
     # Align on the counts samples, same order, missing = error.
     df = pl.DataFrame({"sample": samples}).join(df, on="sample", how="left")
-    missing = df.filter(pl.any_horizontal(pl.col(c).is_null() for c in covariate_cols))["sample"].to_list()
+    missing = df.filter(pl.any_horizontal(pl.col(c).is_null() for c in covariate_cols))[
+        "sample"
+    ].to_list()
     if missing:
         raise ValueError(f"Covariates are missing for samples: {missing}.")
 
@@ -83,7 +80,9 @@ def build_covariates(covariates_file: Path, samples: list[str]) -> np.ndarray:
         if s.dtype == pl.String or s.dtype == pl.Categorical:
             levels = s.unique().sort().to_list()
             # one-hot with first level dropped (reference level)
-            one_hot = np.column_stack([(s == level).to_numpy() for level in levels[1:]]).astype(float)
+            one_hot = np.column_stack(
+                [(s == level).to_numpy() for level in levels[1:]]
+            ).astype(float)
             blocks.append(one_hot)
         else:
             blocks.append(s.cast(pl.Float64).to_numpy().reshape(-1, 1))
@@ -94,7 +93,7 @@ def parse_config(config_file: Path | None) -> dict | None:
     if config_file is None:
         return None
     with open(config_file) as f:
-       return json.load(f)
+        return json.load(f)
 
 
 def export(df: pl.DataFrame, output_file: Path) -> None:
@@ -106,4 +105,6 @@ def export(df: pl.DataFrame, output_file: Path) -> None:
     elif ext == ".parquet":
         df.write_parquet(output_file)
     else:
-        raise ValueError(f"Unhandled output format: {ext}. Use .csv, .tsv, or .parquet.")
+        raise ValueError(
+            f"Unhandled output format: {ext}. Use .csv, .tsv, or .parquet."
+        )
