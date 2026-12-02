@@ -81,12 +81,16 @@ def parse_args() -> argparse.Namespace:
         help="CSV with a 'sample' column plus covariates of unwanted variation (e.g. RIN, sex) other than batch (e.g. batch-related confounders).",
     )
     parser.add_argument(
-        "--out-f32", action="store_true", dest="cast_output_to_float32",
+        "--out", type=Path, dest="outfile", required=True, 
+        help="Output Parquet file"
+    )
+    parser.add_argument(
+        "--out-float32", action="store_true", dest="cast_output_to_float32",
         help="Cast corrected data to float32 before export to save memory",
     )
     parser.add_argument(
-        "--out", type=Path, dest="outfile", required=True, 
-        help="Output Parquet file"
+        "--out-ndigits", dest="nb_digits_output", type=int,
+        help="Number of digits to keep in the output. Defaults to all digits",
     )
     parser.add_argument(
         "--cpus", type=int, 
@@ -195,9 +199,15 @@ def main() -> None:
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     
     out_df = pl.DataFrame(corrected, schema=samples)
+
+    if args.nb_digits_output is not None:
+        logger.info(f"Rounding output to {args.nb_digits_output} digits")
+        out_df = out_df.select(pl.all().round(args.nb_digits_output))
+         
     if args.cast_output_to_float32:
+        logger.info("Casting output to float32")
         out_df = out_df.select(pl.all().cast(pl.Float32))
-    
+
     out_df = pl.concat([gene_ids, out_df], how="horizontal")
 
     logger.info(f"Exporting corrected counts to {args.outfile}")

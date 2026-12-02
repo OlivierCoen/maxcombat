@@ -156,7 +156,9 @@ sample_E,6.9
 
 `--clip-negative-values`: clip negative values to 0 after correction (useful for specific downstream analyses requiring only positive values)
 
-`--out-f32`: convert corrected data to float32 before export
+`--out-float32`: convert corrected data to float32 before export (useful for very large datasets)
+
+`--out-ndigits`: round corrected data to `n` decimal digits before export (useful for very large datasets)
 
 ## Feature improvement over `reComBat`
 
@@ -166,7 +168,7 @@ sample_E,6.9
 - Optional clipping of negative output values (safety net for count data)
 - Sensible default parallelism: min(8, number of CPUs) jobs
 - Automatic detection of input and output file extension (`parquet` / `csv` / `tsv`)
-- Possibility to export data in `float32`, to reduce to memory footprint when dealing with a very large dataset
+- Possibility to export data in `float32` and / or to reduce the number of decimal digits, to reduce to memory footprint when dealing with a very large dataset
 
 ## License
 

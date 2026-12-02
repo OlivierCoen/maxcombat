@@ -199,7 +199,7 @@ def test_cli_with_preserved_covariates(tmp_path):
         "--max-iter", "100",
         "--conv-criterion", "1e-3",
         "--no-optimize-params",
-        "--out-f32",
+        "--out-float32",
         "--out", str(out),
     )
     assert proc.returncode == 0, f"CLI failed:\n{stderr}"
@@ -234,7 +234,8 @@ def test_cli_with_covariates_and_reference_batch(tmp_path):
         "--max-iter", "100",
         "--conv-criterion", "1e-3",
         "--no-optimize-params",
-        "--out-f32",
+        "--out-float32",
+        "--out-ndigits", "8",
         "--out", str(out),
     )
     assert proc.returncode == 0, f"CLI failed:\n{stderr}"
@@ -258,6 +259,7 @@ def test_cli_no_parametric(tmp_path):
         "--counts", str(counts),
         "--design", str(design),
         "--no-parametric",
-        "--out", str(out)
+        "--out", str(out),
+        "--out-ndigits", "1"
     )
     assert proc.returncode == 0, f"CLI failed:\n{stderr}"
