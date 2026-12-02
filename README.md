@@ -28,6 +28,8 @@ pip install maxcombat
 
 ### From the command line
 
+#### Basic usage
+
 ```bash
 maxcombat \
     --counts counts.parquet \
@@ -60,7 +62,18 @@ sample_E,batch_2
 > - the design dataframe may contain other columns, but only the `sample` and `batch` columns will be parsed
 > - batches containing only one sample are removed from the analysis
 
-Example of preserved covariates file:
+#### Add preserved and dropped covariates
+
+```bash
+maxcombat \
+    --counts counts.csv \
+    --design design.csv \
+    --out corrected_counts.csv \
+    --preserved-covariates preserved_covariate.csv \
+    --dropped-covariates dropped_covariate.csv
+```
+
+Example of preserved (desired) covariates file:
 
 ```csv title=preserved_covariate.csv
 sample,condition,age
@@ -71,7 +84,7 @@ sample_D,control,29
 sample_E,control,63
 ```
 
-Example of unwated (dropped) covariates file:
+Example of unwanted (dropped) covariates file:
 
 ```csv title=dropped_covariate.csv
 sample,rin
