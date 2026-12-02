@@ -31,7 +31,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.4"]
+dev = ["pytest>=7", "ruff>=0.4", "build >=1.6", "twine>=7"]
 
 [project.scripts]
 maxcombat = "maxcombat.cli:main"
