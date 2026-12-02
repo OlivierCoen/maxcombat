@@ -26,7 +26,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="maxcombat: scalable batch-effect correction based on reComBat")
     parser.add_argument(
         "--counts", type=Path, dest="count_file", required=True,
-        help="Parquet gathering all count data (genes as rows, samples as columns)"
+        help="Parquet gathering all count data (genes as rows, samples as columns). The column containing gene IDs should be the first column, or should be specified with --gene-id-colname"
     )
     parser.add_argument(
         "--design", type=Path, dest="design_file", required=True,
@@ -34,7 +34,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--gene-id-colname", type=str, dest="gene_id_col",
-        help="Name of the gene ID column in the counts file",
+        help="Name of the gene ID column in the counts file (default: first column)",
     )
     parser.add_argument(
         "--model", help="Regression model used to standardize the data"
@@ -73,12 +73,12 @@ def parse_args() -> argparse.Namespace:
         help="Perform empirical Bayes optimization (default). Use --no-optimize-params to skip it",
     )
     parser.add_argument(
-        "--x-covariates", dest="x_covariates_file", type=Path, default=None,
-        help="CSV with a 'sample' column plus covariates of desired variation (e.g. condition). Categorical columns are one-hot encoded (first level dropped)",
+        "--preserved-covariates", dest="preserved_covariates_file", type=Path, default=None,
+        help="CSV with a 'sample' column plus covariates of desired variation (ie. conditions that should be considered when computing the batch effect correction).",
     )
     parser.add_argument(
-        "--c-covariates", dest="c_covariates_file", type=Path, default=None,
-        help="CSV with a 'sample' column plus covariates of unwanted variation (e.g. RIN, sex). Categorical columns are one-hot encoded (first level dropped)",
+        "--dropped-covariates", dest="dropped_covariates_file", type=Path, default=None,
+        help="CSV with a 'sample' column plus covariates of unwanted variation (e.g. RIN, sex) other than batch (e.g. batch-related confounders).",
     )
     parser.add_argument(
         "--out-f32", action="store_true", dest="cast_output_to_float32",
@@ -114,7 +114,7 @@ os.environ.update({
 import polars as pl  # noqa: E402
 
 from maxcombat.core import MaxCombat, SingleBatchException # noqa: E402
-from maxcombat.utils import parse_table, build_covariates, parse_config, export
+from maxcombat.utils import parse_count_table, build_covariates, parse_config, export
 
 
 # --------------------------------------------------------------
@@ -136,7 +136,7 @@ def main() -> None:
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     logger.info(f"Parsing counts from {args.count_file}")
-    counts, gene_id_col = parse_table(args.count_file, args.gene_id_col)
+    counts, gene_id_col = parse_count_table(args.count_file, args.gene_id_col)
     logger.info(f"Getting design from {args.design_file}")
     design = pl.read_csv(args.design_file)
 
@@ -151,9 +151,9 @@ def main() -> None:
     batches = design["batch"].to_numpy()
 
     # parsing covariates if provided
-    x_covariates = build_covariates(args.x_covariates_file, samples) if args.x_covariates_file else None
-    c_covariates = build_covariates(args.c_covariates_file, samples) if args.c_covariates_file else None
-
+    preserved_covariates = build_covariates(args.preserved_covariates_file, samples) if args.preserved_covariates_file else None
+    dropped_covariates = build_covariates(args.dropped_covariates_file, samples) if args.dropped_covariates_file else None
+    
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     # BATCH CORRECTION
     # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -175,8 +175,8 @@ def main() -> None:
         corrected = model.fit_transform(
             data, 
             batches, 
-            X=x_covariates,
-            C=c_covariates,
+            preserved_covariates,
+            dropped_covariates,
             sample_names=samples
         )  # (n_genes, n_samples)
         # update new samples, removing orphans that were dropped

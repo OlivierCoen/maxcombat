@@ -50,11 +50,11 @@ corrected = model.fit_transform(data, batches)
 
 Optional: with covariates and a reference batch:
 ```python
-x_covariates = ...  # (n_samples, k) covariates of desired variation, already encoded
-c_covariates = ...  # (n_samples, k) covariates of unwanted variation, already encoded
+preserved_covariates = ...  # (n_samples, k) covariates to be considered during batch effect correction: the biological signal that must be preserved
+dropped_covariates = ...  # (n_samples, k) covariates to be ignored during batch effect correction (batch-related confounders)
 
 model = MaxCombat(model="elastic_net", reference_batch="batch_1")
-corrected = model.fit_transform(data, batches, X=x_covariates, C=c_covariates)
+corrected = model.fit_transform(data, batches, preserved_covariates, dropped_covariates)
 ```
 
 Categorical covariates must be one-hot encoded beforehand

@@ -30,7 +30,7 @@ def parse_header(file: Path, sep: str) -> list[str]:
     
 
 
-def parse_table(file: Path, gene_id_col: str | None) -> tuple[pl.DataFrame, str]:
+def parse_count_table(file: Path, gene_id_col: str | None) -> tuple[pl.DataFrame, str]:
     """Parse a table file into a Polars DataFrame."""
     # parsing header first
     ext = file.suffixes[-2] if file.suffix == ".gz" else file.suffix
@@ -71,11 +71,8 @@ def build_covariates(covariates_file: Path, samples: list[str]) -> np.ndarray:
         raise ValueError(f"{covariates_file} must contain a 'sample' column.")
     covariate_cols = [c for c in df.columns if c != "sample"]
 
-    # Align on the counts samples, same order, missing = error.
+    # Align on the counts samples, same order
     df = pl.DataFrame({"sample": samples}).join(df, on="sample", how="left")
-    missing = df.filter(pl.any_horizontal(pl.col(c).is_null() for c in covariate_cols))["sample"].to_list()
-    if missing:
-        raise ValueError(f"Covariates are missing for samples: {missing}.")
 
     blocks = []
     for col in covariate_cols:

@@ -19,7 +19,7 @@ Convention
 ----------
 - ``data``: (n_genes, n_samples) — genes as rows, samples as columns.
 - ``batches``: (n_samples,) array of batch labels (any hashable, compared with ==).
-- ``X``, ``C``: (n_samples, k) covariate matrices, already numerically encoded
+- ``preserved_covariates``, ``dropped_covariates``: (n_samples, k) covariate matrices, already numerically encoded
   (e.g. one-hot for categorical covariates). With the pandas version you passed
   DataFrames with a ``_numerical`` postfix; build the encoded matrix yourself,
   e.g. with ``sklearn.preprocessing.OneHotEncoder(drop="first")``.
@@ -141,14 +141,14 @@ class MaxCombat:
         self,
         data: Array,
         batches: npt.NDArray[Any],
-        X: Array | None = None,
-        C: Array | None = None,
+        preserved_covariates: Array | None = None,
+        dropped_covariates: Array | None = None,
         sample_names: npt.NDArray[Any] | list | None = None,
     ) -> "MaxCombat":
         """Fit maxcombat.
 
         Samples that are alone in their batch (orphans) are dropped
-        automatically, together with the matching rows of X and C. The
+        automatically, together with the matching rows of preserved_covariates and dropped_covariates. The
         boolean mask actually applied is exposed in ``self.keep_mask_`` so
         callers can realign sample names afterwards.
 
@@ -156,8 +156,8 @@ class MaxCombat:
         ----------
         data : (n_genes, n_samples) array
         batches : (n_samples,) array of batch labels, aligned on data columns
-        X : (n_samples, k) array, optional — covariates of desired variation
-        C : (n_samples, k) array, optional — covariates of unwanted variation
+        preserved_covariates : (n_samples, k) array, optional — covariates to be considered during batch effect correction
+        dropped_covariates : (n_samples, k) array, optional — covariates to be ignored during batch effect correction
         sample_names : (n_samples,) array, optional — sample labels, used only
             for logging orphan-sample removal
         """
@@ -174,8 +174,8 @@ class MaxCombat:
                 warnings.warn(f"Sample {name} is alone in its batch. Removing this sample.")
             data = data[:, keep]
             batches = batches[keep]
-            X = X[keep] if X is not None else None
-            C = C[keep] if C is not None else None
+            preserved_covariates = preserved_covariates[keep] if preserved_covariates is not None else None
+            dropped_covariates = dropped_covariates[keep] if dropped_covariates is not None else None
             logger.info(f"Removed {orphans.size} orphan samples.")
 
         # Exposed so callers can realign sample names on the kept samples.
@@ -184,7 +184,7 @@ class MaxCombat:
         if data.shape[1] == 0:
             raise ValueError("No samples left after removing orphan samples.")
 
-        data_sxg = self._validate(data, batches, X, C)
+        data_sxg = self._validate(data, batches, preserved_covariates, dropped_covariates)
         logger.info("Fitting maxcombat.")
 
         unique_batches, batches_one_hot = self._one_hot(batches)
@@ -199,7 +199,7 @@ class MaxCombat:
                 batches_one_hot[:, self._reference_batch_idx] = 1
 
         logger.info("Fitting the linear model.")
-        Z = self._fit_model(data_sxg, batches_one_hot, X, C)
+        Z = self._fit_model(data_sxg, batches_one_hot, preserved_covariates, dropped_covariates)
 
         if self.optimize_params:
             if self.parametric:
@@ -224,13 +224,13 @@ class MaxCombat:
         self, 
         data: Array, 
         batches: npt.NDArray[Any], 
-        X: Array | None = None, 
-        C: Array | None = None
+        preserved_covariates: Array | None = None, 
+        dropped_covariates: Array | None = None
     ) -> Array:
         """Adjust data. Batch labels, covariates and gene count must match the fitted model."""
         if not self._fitted:
-            raise AttributeError("reComBat has not been fitted yet. Call fit() first.")
-        data_sxg = self._validate(data, batches, X, C)
+            raise AttributeError("MaxCombat has not been fitted yet. Call fit() first.")
+        data_sxg = self._validate(data, batches, preserved_covariates, dropped_covariates)
         if data_sxg.shape[1] != self.alpha_.shape[1]:
             raise ValueError("Wrong number of genes.")
 
@@ -240,11 +240,11 @@ class MaxCombat:
         if self.reference_batch is not None and self.reference_batch in unique_batches:
             batches_one_hot[:, self._reference_batch_idx] = 1
 
-        X_tmp = X @ self.beta_x_ if X is not None else 0.0
-        C_tmp = C @ self.beta_c_ if C is not None else 0.0  # fixed: original used beta_x_ here
+        preserved_covariates_tmp = preserved_covariates @ self.beta_x_ if preserved_covariates is not None else 0.0
+        dropped_covariates_tmp = dropped_covariates @ self.beta_c_ if dropped_covariates is not None else 0.0  # fixed: original used beta_x_ here
 
-        Z = (data_sxg - self.alpha_ - X_tmp - C_tmp) / np.sqrt(self.sigma_)
-        adjusted_sxg = self._adjust_data(Z, batches_one_hot, X)
+        Z = (data_sxg - self.alpha_ - preserved_covariates_tmp - dropped_covariates_tmp) / np.sqrt(self.sigma_)
+        adjusted_sxg = self._adjust_data(Z, batches_one_hot, preserved_covariates)
 
         if self.reference_batch is not None:
             reference_samples = batches == self.reference_batch
@@ -258,8 +258,8 @@ class MaxCombat:
         self,
         data: Array,
         batches: npt.NDArray[Any],
-        X: Array | None = None,
-        C: Array | None = None,
+        preserved_covariates: Array | None = None,
+        dropped_covariates: Array | None = None,
         sample_names: npt.NDArray[Any] | list | None = None,
     ) -> Array:
         """Fit, then adjust data in one go.
@@ -267,11 +267,11 @@ class MaxCombat:
         Orphan samples are dropped inside ``fit``; the returned array has
         ``keep_mask_.sum()`` columns, in the original column order.
         """
-        return self.fit(data, batches, X=X, C=C, sample_names=sample_names).transform(
+        return self.fit(data, batches, preserved_covariates, dropped_covariates, sample_names=sample_names).transform(
             data[:, self.keep_mask_],
             batches[self.keep_mask_],
-            X=X[self.keep_mask_] if X is not None else None,
-            C=C[self.keep_mask_] if C is not None else None,
+            preserved_covariates=preserved_covariates[self.keep_mask_] if preserved_covariates is not None else None,
+            dropped_covariates=dropped_covariates[self.keep_mask_] if dropped_covariates is not None else None,
         )
         
 
@@ -294,8 +294,8 @@ class MaxCombat:
     def _validate( 
         data: Array, 
         batches: npt.NDArray[Any], 
-        X: Array | None = None, 
-        C: Array | None = None
+        preserved_covariates: Array | None = None, 
+        dropped_covariates: Array | None = None
     ) -> Array:
         data = np.asarray(data, dtype=float)
         batches = np.asarray(batches)
@@ -307,7 +307,7 @@ class MaxCombat:
             raise ValueError("The data contains NaN values.")
         if batches.shape[0] and np.array([b is None or (isinstance(b, float) and np.isnan(b)) for b in batches]).any():
             raise ValueError("The batches contain NaN values.")
-        for name, M in (("X", X), ("C", C)):
+        for name, M in (("preserved_covariates", preserved_covariates), ("dropped_covariates", dropped_covariates)):
             if M is None:
                 continue
             M = np.asarray(M, dtype=float)
@@ -336,19 +336,19 @@ class MaxCombat:
         self, 
         data_sxg: Array, 
         batches_one_hot: Array, 
-        X: Array | None, 
-        C: Array | None
+        preserved_covariates: Array | None, 
+        dropped_covariates: Array | None
     ) -> Array:
         n_batches = batches_one_hot.shape[1]
         covariates = [batches_one_hot]
-        if X is not None:
-            covariates.append(np.asarray(X, dtype=float))
-        if C is not None:
-            covariates.append(np.asarray(C, dtype=float))
+        if preserved_covariates is not None:
+            covariates.append(np.asarray(preserved_covariates, dtype=float))
+        if dropped_covariates is not None:
+            covariates.append(np.asarray(dropped_covariates, dtype=float))
         design = np.hstack(covariates)
         design = np.atleast_2d(np.asarray(design, dtype=float))
-        x_dim = 0 if X is None else np.asarray(X, dtype=float).shape[1]
-        c_dim = 0 if C is None else np.asarray(C, dtype=float).shape[1]
+        x_dim = 0 if preserved_covariates is None else np.asarray(preserved_covariates, dtype=float).shape[1]
+        c_dim = 0 if dropped_covariates is None else np.asarray(dropped_covariates, dtype=float).shape[1]
 
         regressor = _MODELS[self.model](fit_intercept=False, **self.config)
         regressor.fit(design, data_sxg)
@@ -518,14 +518,14 @@ class MaxCombat:
     # Adjustment
     # ------------------------------------------------------------------
 
-    def _adjust_data(self, Z: Array, batches_one_hot: Array, X: Array | None) -> Array:
+    def _adjust_data(self, Z: Array, batches_one_hot: Array, preserved_covariates: Array | None) -> Array:
         adjusted = np.zeros_like(Z)
         for i in range(batches_one_hot.shape[1]):
             mask = batches_one_hot[:, i] == 1
             adjusted[mask] = (Z[mask] - self.gamma_star_hat_[i]) / np.sqrt(self.delta_star_squared_hat_[i])
         adjusted = np.sqrt(self.sigma_) * adjusted + self.alpha_
-        if X is not None:  # desired variation is added back
-            adjusted += np.asarray(X, dtype=float) @ self.beta_x_
+        if preserved_covariates is not None:  # desired variation is added back
+            adjusted += np.asarray(preserved_covariates, dtype=float) @ self.beta_x_
         return adjusted
 
 

@@ -179,23 +179,56 @@ def test_cli_invalid_model_rejected_by_argparse(tmp_path):
 
 
 @pytest.mark.cli
-def test_cli_with_covariates_and_reference_batch(tmp_path):
-    """--x-covariates, --c-covariates and --reference-batch run end to end."""
+def test_cli_with_preserved_covariates(tmp_path):
+    """--preserved-covariates run end to end."""
     counts, samples = _make_counts(tmp_path)
     design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
 
-    x_cov = tmp_path / "x.csv"
+    preserved_cov = tmp_path / "preserved.csv"
     pl.DataFrame(
         {"sample": samples,
         "condition": ["treated" if i % 2 else "control" for i in range(10)]}
-    ).write_csv(x_cov)
-    c_cov = tmp_path / "c.csv"
-    pl.DataFrame({"sample": samples, "rin": np.linspace(6, 9, 10)}).write_csv(c_cov)
+    ).write_csv(preserved_cov)
     out = tmp_path / "corrected.tsv"
 
     proc, _stdout, stderr = run_cli(
-        "--counts", str(counts), "--design", str(design),
-        "--x-covariates", str(x_cov), "--c-covariates", str(c_cov),
+        "--counts", str(counts), 
+        "--design", str(design),
+        "--preserved-covariates", str(preserved_cov), 
+        "--model", "ridge",
+        "--max-iter", "100",
+        "--conv-criterion", "1e-3",
+        "--no-optimize-params",
+        "--out-f32",
+        "--out", str(out),
+    )
+    assert proc.returncode == 0, f"CLI failed:\n{stderr}"
+
+    result = pl.read_csv(out, separator="\t")
+    values = result.drop("gene_id").to_numpy()
+    assert values.shape == (30, 10)
+
+
+@pytest.mark.cli
+def test_cli_with_covariates_and_reference_batch(tmp_path):
+    """--preserved-covariates, --dropped-covariates and --reference-batch run end to end."""
+    counts, samples = _make_counts(tmp_path)
+    design = _make_design(tmp_path, samples, DEFAULT_BATCHES)
+
+    preserved_cov = tmp_path / "preserved.csv"
+    pl.DataFrame(
+        {"sample": samples,
+        "condition": ["treated" if i % 2 else "control" for i in range(10)]}
+    ).write_csv(preserved_cov)
+    dropped_cov = tmp_path / "dropped.csv"
+    pl.DataFrame({"sample": samples, "rin": np.linspace(6, 9, 10)}).write_csv(dropped_cov)
+    out = tmp_path / "corrected.tsv"
+
+    proc, _stdout, stderr = run_cli(
+        "--counts", str(counts), 
+        "--design", str(design),
+        "--preserved-covariates", str(preserved_cov), 
+        "--dropped-covariates", str(dropped_cov),
         "--reference-batch", "batch1",
         "--model", "ridge",
         "--max-iter", "100",
