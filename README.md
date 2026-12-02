@@ -91,23 +91,38 @@ sample_D,batch_2
 sample_E,batch_2
 ```
 
-Covariate files should have the following structure:
-
-```csv title=covariate.csv
-sample,condition,covariate_2
-sample_A,1,2
-sample_B,1,2
-sample_C,1,2
-sample_D,1,2
-sample_E,1,2
-```
-
-
 > [!NOTE]
 > Prior to running `maxcombat`:
 > - the design dataframe is filtered to keep only samples that are present in the count dataframe
 > - the design dataframe may contain other columns, but only the `sample` and `batch` columns will be parsed
 > - batches containing only one sample are removed from the analysis
+
+Example of preserved covariates file:
+
+```csv title=preserved_covariate.csv
+sample,condition,age
+sample_A,treated,34
+sample_B,treated,52
+sample_C,control,41
+sample_D,control,29
+sample_E,control,63
+```
+
+Example of unwated (dropped) covariates file:
+
+```csv title=dropped_covariate.csv
+sample,rin
+sample_A,8.1
+sample_B,7.4
+sample_C,9.0
+sample_D,8.8
+sample_E,6.9
+```
+
+> [!NOTE]
+> - only sample and the covariate columns may be present (every extra column silently becomes a covariate)
+> - sample names must match those in the counts / design files exactly.
+
 
 #### Mandatory arguments:
 
