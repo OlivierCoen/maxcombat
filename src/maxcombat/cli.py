@@ -187,11 +187,13 @@ def main() -> None:
     design = pl.read_csv(args.design_file)
 
     samples = [c for c in counts.columns if c != gene_id_col]
+
+    # get design in the same order as in the count table
+    # taking only the subpart of the design that corresponds to the count data
+    design = pl.DataFrame({"sample": samples}).join(design, on="sample", how="inner", maintain_order="left")
+    
     gene_ids = counts.select(gene_id_col)
     counts = counts.drop(gene_id_col)
-
-    # taking only the subpart of the design that corresponds to the count data
-    design = design.filter(pl.col("sample").is_in(samples))
 
     data = counts.to_numpy()  # (n_genes, n_samples)
     batches = design["batch"].to_numpy()
